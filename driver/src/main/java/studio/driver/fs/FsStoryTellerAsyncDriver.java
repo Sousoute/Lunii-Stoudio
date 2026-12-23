@@ -15,6 +15,7 @@ import studio.driver.model.fs.FsDeviceInfos;
 import studio.driver.model.fs.FsDeviceKeyV3;
 import studio.driver.model.fs.FsStoryPackInfos;
 import studio.driver.StoryTellerException;
+import studio.driver.StoryTellerException.Reason;
 import studio.driver.event.DeviceHotplugEventListener;
 import studio.driver.event.TransferProgressListener;
 import studio.driver.model.TransferStatus;
@@ -29,6 +30,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -45,6 +48,13 @@ public class FsStoryTellerAsyncDriver {
     private static final String CONTENT_FOLDER = ".content";
     private static final String NODE_INDEX_FILENAME = "ni";
     private static final String NIGHT_MODE_FILENAME = "nm";
+
+    /**
+     * The folders being written right now. A transfer in progress looks exactly like an interrupted
+     * one from the outside, a folder the index does not mention yet, and must never be mistaken for
+     * it. Shared by every instance because the folders are.
+     */
+    private static final Set<Path> TRANSFERS_IN_PROGRESS = ConcurrentHashMap.newKeySet();
 
     // Volatile: written by the libusb detection thread (hotplug callback or active polling), read by
     // the Vert.x threads serving HTTP requests.
@@ -149,7 +159,7 @@ public class FsStoryTellerAsyncDriver {
 
     public CompletableFuture<FsDeviceInfos> getDeviceInfos() {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
         FsDeviceInfos infos = new FsDeviceInfos();
         String mdFile = this.partitionMountPoint + File.separator + DEVICE_METADATA_FILENAME;
@@ -169,7 +179,7 @@ public class FsStoryTellerAsyncDriver {
             } else if (mdVersion >= 6 && mdVersion <= 7) {
                 this.parseDeviceInfosMeta6to7(infos, mdVersion, deviceMetadataFis);
             } else {
-                return CompletableFuture.failedFuture(new StoryTellerException("Unsupported device metadata format version: " + mdVersion));
+                return CompletableFuture.failedFuture(new StoryTellerException(Reason.UNSUPPORTED_DEVICE, "Unsupported device metadata format version: " + mdVersion));
             }
 
             // SD card size and used space
@@ -292,7 +302,7 @@ public class FsStoryTellerAsyncDriver {
 
     public CompletableFuture<List<FsStoryPackInfos>> getPacksList() {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         return readPackIndex()
@@ -375,7 +385,7 @@ public class FsStoryTellerAsyncDriver {
      */
     public CompletableFuture<List<String>> getUnreferencedPackContentFolders() {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         return readPackIndex()
@@ -410,45 +420,47 @@ public class FsStoryTellerAsyncDriver {
     }
 
     private CompletableFuture<List<UUID>> readPackIndex() {
-        return CompletableFuture.supplyAsync(() -> {
-            String piFile = this.partitionMountPoint + File.separator + PACK_INDEX_FILENAME;
-            LOGGER.finest("Reading packs index from file: " + piFile);
+        return CompletableFuture.supplyAsync(() -> loadPackIndex(this.partitionMountPoint));
+    }
 
-            byte[] index;
-            try {
-                // Read the index in one go. readAllBytes owns and closes its own channel on every
-                // path — the previous loop closed its stream only when the read completed normally —
-                // and having the whole file in hand is what makes the framing check below exact.
-                // The index is 16 bytes per pack, so this stays in the kilobytes.
-                index = Files.readAllBytes(Paths.get(piFile));
-            } catch (Exception e) {
-                throw new StoryTellerException("Failed to read pack index on device partition", e);
-            }
+    private static List<UUID> loadPackIndex(String partition) {
+        String piFile = partition + File.separator + PACK_INDEX_FILENAME;
+        LOGGER.finest("Reading packs index from file: " + piFile);
 
-            // The index is the only authority on what the device holds, and it cannot be rebuilt
-            // from the card. A file that is not a whole number of records is structurally invalid:
-            // the previous loop read a partial record into a reused buffer and turned the leftover
-            // bytes into a pack UUID that was never written. Report it; do not repair it.
-            if (index.length % PACK_INDEX_RECORD_SIZE != 0) {
-                throw new StoryTellerException("Invalid pack index on device partition: " + index.length
-                        + " bytes is not a whole number of " + PACK_INDEX_RECORD_SIZE + "-byte records");
-            }
+        byte[] index;
+        try {
+            // Read the index in one go. readAllBytes owns and closes its own channel on every
+            // path — the previous loop closed its stream only when the read completed normally —
+            // and having the whole file in hand is what makes the framing check below exact.
+            // The index is 16 bytes per pack, so this stays in the kilobytes.
+            index = Files.readAllBytes(Paths.get(piFile));
+        } catch (Exception e) {
+            throw new StoryTellerException(Reason.PACK_INDEX_UNREADABLE, "Failed to read pack index on device partition", e);
+        }
 
-            List<UUID> packUUIDs = new ArrayList<>();
-            ByteBuffer bb = ByteBuffer.wrap(index);
-            while (bb.hasRemaining()) {
-                long high = bb.getLong();
-                long low = bb.getLong();
-                packUUIDs.add(new UUID(high, low));
-            }
-            return packUUIDs;
-        });
+        // The index is the only authority on what the device holds, and it cannot be rebuilt
+        // from the card. A file that is not a whole number of records is structurally invalid:
+        // the previous loop read a partial record into a reused buffer and turned the leftover
+        // bytes into a pack UUID that was never written. Report it; do not repair it.
+        if (index.length % PACK_INDEX_RECORD_SIZE != 0) {
+            throw new StoryTellerException(Reason.PACK_INDEX_UNREADABLE, "Invalid pack index on device partition: " + index.length
+                    + " bytes is not a whole number of " + PACK_INDEX_RECORD_SIZE + "-byte records");
+        }
+
+        List<UUID> packUUIDs = new ArrayList<>();
+        ByteBuffer bb = ByteBuffer.wrap(index);
+        while (bb.hasRemaining()) {
+            long high = bb.getLong();
+            long low = bb.getLong();
+            packUUIDs.add(new UUID(high, low));
+        }
+        return packUUIDs;
     }
 
 
     public CompletableFuture<Boolean> reorderPacks(List<String> uuids) {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         return readPackIndex()
@@ -471,7 +483,7 @@ public class FsStoryTellerAsyncDriver {
 
     public CompletableFuture<Boolean> deletePack(String uuid) {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         return readPackIndex()
@@ -497,7 +509,7 @@ public class FsStoryTellerAsyncDriver {
                                         }
                                     });
                         } else {
-                            throw new StoryTellerException("Pack not found");
+                            throw new StoryTellerException(Reason.PACK_NOT_FOUND, "Pack not found");
                         }
                     } catch (Exception e) {
                         throw new StoryTellerException("Failed to read pack metadata on device partition", e);
@@ -523,7 +535,7 @@ public class FsStoryTellerAsyncDriver {
 
     public CompletableFuture<TransferStatus> downloadPack(String uuid, String outputPath, TransferProgressListener listener) {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         return readPackIndex()
@@ -549,17 +561,17 @@ public class FsStoryTellerAsyncDriver {
                                 throw new StoryTellerException("Failed to copy pack from device", e);
                             }
                         } else {
-                            throw new StoryTellerException("Pack folder not found");
+                            throw new StoryTellerException(Reason.PACK_NOT_FOUND, "Pack folder not found");
                         }
                     } else {
-                        throw new StoryTellerException("Pack not found");
+                        throw new StoryTellerException(Reason.PACK_NOT_FOUND, "Pack not found");
                     }
                 })));
     }
 
     public CompletableFuture<TransferStatus> uploadPack(String uuid, String inputPath, TransferProgressListener listener) {
         if (this.device == null || this.partitionMountPoint == null) {
-            return CompletableFuture.failedFuture(new StoryTellerException("No device plugged"));
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
         }
 
         try {
@@ -572,13 +584,13 @@ public class FsStoryTellerAsyncDriver {
             } catch (ArithmeticException overflow) {
                 // An estimate too large to represent is refused rather than wrapped into a small
                 // number that would read as "plenty of room".
-                throw new StoryTellerException("Not enough free space on the device", overflow);
+                throw new StoryTellerException(Reason.NOT_ENOUGH_SPACE, "Not enough free space on the device", overflow);
             }
             LOGGER.finest("Pack transfer needs at least " + requiredBytes + " additional bytes");
             String mdFile = this.partitionMountPoint + File.separator + DEVICE_METADATA_FILENAME;
             File mdFd = new File(mdFile);
             if (!hasEnoughFreeSpace(mdFd.getFreeSpace(), requiredBytes)) {
-                throw new StoryTellerException("Not enough free space on the device");
+                throw new StoryTellerException(Reason.NOT_ENOUGH_SPACE, "Not enough free space on the device");
             }
 
             // Generate folder name
@@ -590,28 +602,41 @@ public class FsStoryTellerAsyncDriver {
             // folder is created exclusively, which decides here, once and atomically, whether this
             // upload owns it. `mkdirs()` answered the same question and threw the answer away, so a
             // folder that was already there was written into as if it were ours.
+            final String partition = this.partitionMountPoint;
             Path destFolderPath = Paths.get(folderName);
+            if (!TRANSFERS_IN_PROGRESS.add(destFolderPath)) {
+                return CompletableFuture.failedFuture(new StoryTellerException(Reason.TRANSFER_IN_PROGRESS,
+                        "This pack is already being transferred to " + folderName));
+            }
             try {
                 Files.createDirectories(destFolderPath.getParent());
                 Files.createDirectory(destFolderPath);
             } catch (FileAlreadyExistsException preexisting) {
+                TRANSFERS_IN_PROGRESS.remove(destFolderPath);
                 // Not ours. It could be the residue of an interrupted upload, of a delete that could
                 // not remove it, of another tool or of a hand edit, and nothing here can tell which.
                 // Writing into it would merge two packs into one folder and index the result as valid;
-                // emptying it would destroy content whose provenance we do not know.
+                // emptying it unasked would destroy content whose provenance we do not know. The
+                // reason says whether removeLeftovers can be offered.
                 LOGGER.warning("Refusing to upload the pack: a destination folder already exists at "
                         + folderName + ", and it was not created by this operation");
                 return CompletableFuture.failedFuture(new StoryTellerException(
+                        reasonForExistingFolder(partition, destFolderPath),
                         "A pack content folder already exists on the device partition: " + folderName
                                 + ". It was not created by this operation, so the upload was refused rather"
-                                + " than written into it: merging the pack into an existing or partial folder,"
-                                + " or emptying it, would risk content whose origin is not known. Nothing was"
-                                + " read, written or removed. STUdio has no operation to resolve this state"
-                                + " yet.", preexisting));
+                                + " than written into it: merging the pack into an existing or partial folder"
+                                + " would risk content whose origin is not known. Nothing was read, written"
+                                + " or removed.", preexisting));
+            } catch (IOException | RuntimeException failure) {
+                TRANSFERS_IN_PROGRESS.remove(destFolderPath);
+                throw failure;
             }
             File destFolder = destFolderPath.toFile();
+            AtomicBoolean indexTouched = new AtomicBoolean(false);
             // Copy folder with progress tracking
-            return getDeviceInfos().thenCompose(deviceInfos ->
+            // (started from a completed future so that even an exception thrown while reading the device
+            // metadata goes through the cleanup below)
+            return CompletableFuture.completedFuture(null).thenCompose(ignored -> getDeviceInfos()).thenCompose(deviceInfos ->
                     CompletableFuture.supplyAsync(() -> {
                         try {
                             return copyPackFolder(inputPath, destFolder, deviceInfos, true, new TransferProgressListener() {
@@ -628,7 +653,7 @@ public class FsStoryTellerAsyncDriver {
                                 }
                             });
                         } catch (IOException e) {
-                            throw new StoryTellerException("Failed to copy pack from device", e);
+                            throw new StoryTellerException("Failed to copy pack to device", e);
                         }
                     })).thenCompose(status -> {
                         // Finally, add pack UUID to index
@@ -638,6 +663,7 @@ public class FsStoryTellerAsyncDriver {
                                         // Add UUID in packs index
                                         packUUIDs.add(UUID.fromString(uuid));
                                         // Write pack index
+                                        indexTouched.set(true);
                                         return writePackIndex(packUUIDs)
                                                 .thenApply(ok -> {
                                                     if (listener != null) {
@@ -649,9 +675,140 @@ public class FsStoryTellerAsyncDriver {
                                         throw new StoryTellerException("Failed to write pack metadata on device partition", e);
                                     }
                                 });
+                    }).whenComplete((status, failure) -> {
+                        try {
+                            if (failure != null) {
+                                removeOurFailedUpload(partition, destFolderPath, uuid, indexTouched.get(), failure);
+                            }
+                        } finally {
+                            TRANSFERS_IN_PROGRESS.remove(destFolderPath);
+                        }
                     });
         } catch (IOException e) {
             throw new StoryTellerException("Failed to copy pack to device", e);
+        }
+    }
+
+    /**
+     * Removes the folder a failed upload created, so that the next attempt starts from a clean slate.
+     *
+     * <p>The one folder this may be done to unasked: it did not exist before this upload claimed it.
+     * Once the index has been written to, the folder is kept unless the index can be read back and
+     * does not list the pack, because then the failure came after the pack was installed. A failure
+     * to clean up never hides the reason the upload failed.
+     */
+    private static void removeOurFailedUpload(String partition, Path folder, String uuid, boolean indexTouched, Throwable failure) {
+        try {
+            if (indexTouched && loadPackIndex(partition).contains(UUID.fromString(uuid))) {
+                LOGGER.warning("The upload reported a failure after the pack was registered; keeping " + folder);
+                return;
+            }
+            org.apache.commons.io.FileUtils.deleteDirectory(folder.toFile());
+            LOGGER.info("Removed the incomplete folder left by a failed upload: " + folder);
+        } catch (IOException | RuntimeException cleanupFailure) {
+            // Typically the device was unplugged. The folder will be reported as leftovers next time.
+            LOGGER.log(Level.WARNING, "Could not remove the incomplete folder " + folder, cleanupFailure);
+            failure.addSuppressed(cleanupFailure);
+        }
+    }
+
+    // ---------------------------------------------------------------- leftovers of interrupted transfers
+
+    /**
+     * Whether something left by an interrupted transfer stands in the way of this pack, and can be
+     * removed without touching any pack of the device.
+     */
+    public CompletableFuture<Boolean> hasLeftovers(String uuid) {
+        if (this.device == null || this.partitionMountPoint == null) {
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
+        }
+        final String partition = this.partitionMountPoint;
+        return CompletableFuture.supplyAsync(() -> {
+            List<UUID> packUUIDs = loadPackIndex(partition);
+            Path folder = packFolder(partition, uuid);
+            return isLeftoverFolder(packUUIDs, folder) || isRemovableIndexTemporary(partition, packUUIDs);
+        });
+    }
+
+    /**
+     * Removes what an interrupted transfer of this pack left behind. Only ever called because the
+     * person asked for it.
+     *
+     * <p>Everything is checked again here, against the index as it is now: a folder any pack of the
+     * index uses is kept, and so is an index temporary that may be the only list of packs left. When
+     * the index cannot be read, nothing is removed at all.
+     */
+    public CompletableFuture<Void> removeLeftovers(String uuid) {
+        if (this.device == null || this.partitionMountPoint == null) {
+            return CompletableFuture.failedFuture(new StoryTellerException(Reason.NO_DEVICE, "No device plugged"));
+        }
+        final String partition = this.partitionMountPoint;
+        return CompletableFuture.runAsync(() -> {
+            List<UUID> packUUIDs = loadPackIndex(partition);
+            Path folder = packFolder(partition, uuid);
+            Path temporary = indexTemporary(partition);
+            boolean folderInTheWay = Files.exists(folder);
+            // Decide everything before removing anything
+            if (folderInTheWay && !isLeftoverFolder(packUUIDs, folder)) {
+                throw new StoryTellerException(reasonForExistingFolder(partition, folder),
+                        "Refusing to remove " + folder + ": it is in use");
+            }
+            if (Files.exists(temporary) && !isRemovableIndexTemporary(partition, packUUIDs)) {
+                throw new StoryTellerException(Reason.PACK_INDEX_UNCERTAIN, "Refusing to remove " + temporary
+                        + ": the pack index is empty, so this may be the only list of packs left");
+            }
+            try {
+                if (folderInTheWay) {
+                    LOGGER.info("Removing the leftovers of an interrupted transfer: " + folder);
+                    org.apache.commons.io.FileUtils.forceDelete(folder.toFile());
+                }
+                if (Files.deleteIfExists(temporary)) {
+                    LOGGER.info("Removed the index left by an interrupted transfer: " + temporary);
+                }
+            } catch (IOException e) {
+                throw new StoryTellerException("Failed to remove the leftovers of an interrupted transfer", e);
+            }
+        });
+    }
+
+    private Path packFolder(String partition, String uuid) {
+        return Paths.get(partition + File.separator + CONTENT_FOLDER + File.separator + computePackFolderName(uuid));
+    }
+
+    private static Path indexTemporary(String partition) {
+        return Paths.get(partition + File.separator + PACK_INDEX_FILENAME + TemporaryFilePackIndexWriter.TEMPORARY_SUFFIX);
+    }
+
+    private boolean isLeftoverFolder(List<UUID> packUUIDs, Path folder) {
+        return Files.exists(folder) && !TRANSFERS_IN_PROGRESS.contains(folder) && !isUsedByAPack(packUUIDs, folder);
+    }
+
+    /** Compared without regard to case, as {@link #getUnreferencedPackContentFolders} does and for the same reason. */
+    private boolean isUsedByAPack(List<UUID> packUUIDs, Path folder) {
+        String name = folder.getFileName().toString();
+        return packUUIDs.stream().anyMatch(packUUID -> computePackFolderName(packUUID.toString()).equalsIgnoreCase(name));
+    }
+
+    /**
+     * An index temporary is worthless while the index itself is readable and holds packs. An empty
+     * index next to it is another matter: older versions copied one over the other, and a copy cut
+     * short leaves exactly that, with the list of packs in the temporary only.
+     */
+    private static boolean isRemovableIndexTemporary(String partition, List<UUID> packUUIDs) {
+        Path temporary = indexTemporary(partition);
+        // Another transfer may be writing it at this very moment
+        return Files.exists(temporary) && TRANSFERS_IN_PROGRESS.isEmpty()
+                && (!packUUIDs.isEmpty() || temporary.toFile().length() == 0);
+    }
+
+    private Reason reasonForExistingFolder(String partition, Path folder) {
+        try {
+            if (TRANSFERS_IN_PROGRESS.contains(folder)) {
+                return Reason.TRANSFER_IN_PROGRESS;
+            }
+            return isUsedByAPack(loadPackIndex(partition), folder) ? Reason.FOLDER_IN_USE : Reason.LEFTOVERS;
+        } catch (StoryTellerException unreadableIndex) {
+            return unreadableIndex.getReason();
         }
     }
 
@@ -664,7 +821,7 @@ public class FsStoryTellerAsyncDriver {
 
         // Fail for unsupported firmware versions
         if (deviceInfos.getFirmwareMajor() != 2 && deviceInfos.getFirmwareMajor() != 3) {
-            throw new StoryTellerException("Failed to copy pack folder: unsupported firmware version " + deviceInfos.getFirmwareMajor());
+            throw new StoryTellerException(Reason.UNSUPPORTED_DEVICE, "Failed to copy pack folder: unsupported firmware version " + deviceInfos.getFirmwareMajor());
         }
 
         // Assets are cleartext if file '.cleartext' exists
