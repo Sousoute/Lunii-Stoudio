@@ -12,6 +12,7 @@ import studio.core.v1.model.metadata.StoryPackMetadata;
 import studio.core.v1.utils.BytesUtils;
 import studio.core.v1.utils.XXTEACipher;
 
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -101,8 +102,8 @@ public class FsStoryPackReader {
         byte[] liContent = readIndex(new File(packFolder, LIST_INDEX_FILENAME).toPath(), isCleartext, damaged);
 
         // Open 'ni' file
-        FileInputStream niFis = new FileInputStream(new File(packFolder, NODE_INDEX_FILENAME));
-        DataInputStream niDis = new DataInputStream(niFis);
+        // Read whole, so that nothing stays open when what follows fails
+        DataInputStream niDis = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(new File(packFolder, NODE_INDEX_FILENAME).toPath())));
         ByteBuffer bb = ByteBuffer.wrap(niDis.readNBytes(512)).order(ByteOrder.LITTLE_ENDIAN);
         // Nodes index file format version (1)
         bb.getShort();
@@ -204,7 +205,6 @@ public class FsStoryPackReader {
         }
 
         niDis.close();
-        niFis.close();
 
         // Read action nodes from 'li' file
         ByteBuffer liBb = ByteBuffer.wrap(liContent).order(ByteOrder.LITTLE_ENDIAN);
