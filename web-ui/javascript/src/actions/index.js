@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { toast } from 'react-toastify';
+import uuidv4 from 'uuid/v4';
 import {Mutex, withTimeout} from 'async-mutex';
 
 import IssueReportToast from "../components/IssueReportToast";
@@ -608,7 +609,18 @@ export const actionUploadToLibrary = (uuid, path, packData, t) => {
 export const actionConvertInLibrary = (uuid, path, format, allowEnriched, context, t) => {
     return dispatch => {
         let toastId = toast(t('toasts.library.converting'), { autoClose: false });
-        return convertInLibrary(uuid, path, format, allowEnriched)
+        const transferId = 'conversion-' + uuidv4();
+        const address = 'storyteller.transfer.' + transferId + '.progress';
+        const onProgress = (error, message) => {
+            const { progress } = message.body;
+            if (progress < 1) {
+                toast.update(toastId, { progress, render: t('toasts.library.convertingProgress', { percent: Math.floor(100 * progress) }), autoClose: false });
+            }
+        };
+        context.channel.subscribe(address, onProgress);
+        const release = () => context.channel.unsubscribe(address, onProgress);
+        return convertInLibrary(uuid, path, format, allowEnriched, transferId)
+            .then(resp => { release(); return resp; }, e => { release(); throw e; })
             .then(resp => {
                 if (resp.success) {
                     console.log("Story pack converted. Path is: " + resp.path);
@@ -622,12 +634,12 @@ export const actionConvertInLibrary = (uuid, path, format, allowEnriched, contex
                     dispatch(actionRefreshLibrary(t));
                     return resp.path;
                 } else {
-                    toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.convertingFailed')}</>} />, autoClose: false });
+                    toast.update(toastId, { progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.convertingFailed')}</>} />, autoClose: false });
                 }
             })
             .catch(e => {
                 console.error('failed to convert pack in library', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.convertingFailed')}</>} error={e} />, autoClose: false });
+                toast.update(toastId, { progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.convertingFailed')}</>} error={e} />, autoClose: false });
             });
     }
 };

@@ -19,6 +19,7 @@ import studio.core.v1.reader.archive.ArchiveStoryPackReader;
 import studio.core.v1.reader.archive.IncompleteStoryException;
 import studio.core.v1.reader.binary.BinaryStoryPackReader;
 import studio.core.v1.reader.fs.FsStoryPackReader;
+import studio.core.v1.utils.EncodedSounds;
 import studio.core.v1.utils.PackAssetsCompression;
 import studio.core.v1.writer.archive.ArchiveStoryPackWriter;
 import studio.core.v1.writer.binary.BinaryStoryPackWriter;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.DoubleConsumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -57,6 +59,8 @@ public class LibraryService {
     public static final String LOCAL_LIBRARY_PATH = "/.studio/library/";
     public static final String TMP_DIR_PROP = "studio.tmpdir";
     public static final String TMP_DIR_PATH = "/.studio/tmp/";
+    /** Of sounds encoded for the device, kept to send a story again after a change: several hours of listening */
+    private static final long MAX_KEPT_SOUNDS = 500L * 1024 * 1024;
 
     private final Logger LOGGER = LoggerFactory.getLogger(LibraryService.class);
 
@@ -241,6 +245,11 @@ public class LibraryService {
     }
 
     public Optional<Path> addConvertedFsPackFile(String packPath, Boolean allowEnriched) {
+        return addConvertedFsPackFile(packPath, allowEnriched, progress -> { });
+    }
+
+    /** @param progress told how far the conversion is, from 0 to 1 */
+    public Optional<Path> addConvertedFsPackFile(String packPath, Boolean allowEnriched, DoubleConsumer progress) {
         boolean fromArchive = packPath.endsWith(".zip");
         boolean fromRaw = packPath.endsWith(".pack");
         if (!fromArchive && !fromRaw) {
@@ -249,7 +258,7 @@ public class LibraryService {
         }
         return convert(packPath, fromArchive ? "archive" : "raw", "FS", null, "fs",
                 fromArchive ? archiveReader() : binaryReader(),
-                this::prepareAssetsForFirmware2dot4,
+                pack -> prepareAssetsForFirmware2dot4(pack, progress),
                 fsWriter());
     }
 
@@ -460,10 +469,12 @@ public class LibraryService {
         return pack;
     }
 
-    private StoryPack prepareAssetsForFirmware2dot4(StoryPack pack) throws Exception {
+    private StoryPack prepareAssetsForFirmware2dot4(StoryPack pack, DoubleConsumer progress) throws Exception {
         // Prepare assets (RLE-encoded BMP, audio must already be MP3)
         LOGGER.info("Converting assets if necessary");
-        return PackAssetsCompression.withPreparedAssetsFirmware2dot4(pack);
+        // Next to the temporary folder rather than in it: these are worth keeping
+        Path kept = Paths.get(tmpDirPath()).toAbsolutePath().normalize().resolveSibling("sounds");
+        return PackAssetsCompression.withPreparedAssetsFirmware2dot4(pack, new EncodedSounds(kept, MAX_KEPT_SOUNDS), progress);
     }
 
     private static PackWriter rawWriter(Boolean allowEnriched) {

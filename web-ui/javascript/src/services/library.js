@@ -51,11 +51,11 @@ export const uploadToLibrary = async (uuid, path, packData, progressHandler) => 
     });
 };
 
-export const convertInLibrary = async (uuid, path, format, allowEnriched) => {
+export const convertInLibrary = async (uuid, path, format, allowEnriched, transferId) => {
     return await fetch('/api/library/convert', {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({uuid, path, format, allowEnriched})
+        body: JSON.stringify({uuid, path, format, allowEnriched, transferId})
     })
         .then(handleJsonOrError);
 };

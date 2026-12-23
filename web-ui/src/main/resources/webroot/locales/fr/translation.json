@@ -155,7 +155,8 @@
       "removed": "C'est supprimé.",
       "removingFailed": "La suppression a échoué.",
       "packFileWrongType": "« {{name}} » n'est pas un fichier d'histoire : il en faut un en .zip ou en .pack.",
-      "uploadedDamaged": "Ce fichier est abîmé, sans doute un téléchargement interrompu. Ce qui pouvait être lu a été ajouté : ouvrez l'histoire pour voir ce qui manque."
+      "uploadedDamaged": "Ce fichier est abîmé, sans doute un téléchargement interrompu. Ce qui pouvait être lu a été ajouté : ouvrez l'histoire pour voir ce qui manque.",
+      "convertingProgress": "Préparation de l'histoire : {{percent}} %"
     },
     "device": {
       "monitoring": {

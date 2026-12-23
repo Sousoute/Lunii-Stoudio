@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
 public class LibraryController {
@@ -121,11 +122,18 @@ public class LibraryController {
             String packPath = ctx.getBodyAsJson().getString("path");
             Boolean allowEnriched = ctx.getBodyAsJson().getBoolean("allowEnriched", false);
             String format = ctx.getBodyAsJson().getString("format");
+            // Chosen by the page, which listens to it
+            String transferId = ctx.getBodyAsJson().getString("transferId");
+            DoubleConsumer progress = done -> {
+                if (transferId != null) {
+                    vertx.eventBus().send("storyteller.transfer." + transferId + ".progress", new JsonObject().put("progress", done));
+                }
+            };
             Supplier<Optional<Path>> conversion;
             if (Constants.PACK_FORMAT_RAW.equalsIgnoreCase(format)) {
                 conversion = () -> libraryService.addConvertedRawPackFile(packPath, allowEnriched);
             } else if (Constants.PACK_FORMAT_FS.equalsIgnoreCase(format)) {
-                conversion = () -> libraryService.addConvertedFsPackFile(packPath, allowEnriched);
+                conversion = () -> libraryService.addConvertedFsPackFile(packPath, allowEnriched, progress);
             } else if (Constants.PACK_FORMAT_ARCHIVE.equalsIgnoreCase(format)) {
                 conversion = () -> libraryService.addConvertedArchivePackFile(packPath);
             } else {

@@ -155,7 +155,8 @@
       "removed": "Deleted.",
       "removingFailed": "It could not be deleted.",
       "packFileWrongType": "\"{{name}}\" is not a story file: it takes a .zip or a .pack.",
-      "uploadedDamaged": "This file is damaged, most likely an interrupted download. What could be read was added: open the story to see what is missing."
+      "uploadedDamaged": "This file is damaged, most likely an interrupted download. What could be read was added: open the story to see what is missing.",
+      "convertingProgress": "Preparing the story: {{percent}}%"
     },
     "device": {
       "monitoring": {
