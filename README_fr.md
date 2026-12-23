@@ -1,18 +1,50 @@
 À propos de ce fork
 ===================
 
-Ceci est un fork de [marian-m12l/studio](https://github.com/marian-m12l/studio), maintenu de façon
-indépendante et orienté vers la **robustesse à l'usage réel** : que l'appareil soit détecté de
-manière fiable, que les échecs soient rapportés honnêtement, et que ce que STUdio écrit sur la carte
-soit progressivement durci. Le projet amont connaît peu d'activité depuis quelque temps ; ce fork en
-garde l'objectif, la licence et l'attribution, et y ajoute des correctifs, des tests et un travail de
-caractérisation.
+STUdio permet de créer des histoires et de les transférer de et vers la Fabrique à Histoires Lunii.
 
-**C'est un travail en cours, pas un produit fini.** Plusieurs parties du chemin d'écriture restent
-ouvertes, et rien ici ne prétend survivre à une coupure de courant. Lisez *État actuel* et *Limites*
-ci-dessous avant de décider si cela convient à votre usage.
+Ce dépôt réunit le travail de trois sources :
 
-## Ce que ce fork change
+- [marian-m12l/studio](https://github.com/marian-m12l/studio), le logiciel d'origine, dont la
+  rétro-ingénierie est ce sur quoi tout repose ;
+- [antoinevalentinHA/studio](https://github.com/antoinevalentinHA/studio), par Antoine Valentin avec
+  [@lgnap](https://github.com/lgnap) : la fiabilité de la détection et des transferts, et les tests ;
+- les ajouts de ce dépôt, décrits ci-dessous.
+
+## Sur Linux : une AppImage
+
+Un seul fichier, rien à installer, pas même Java.
+
+1. **Téléchargez** `STUdio-…-x86_64.AppImage` dans la [dernière version publiée](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
+2. **Autorisez son exécution** : clic droit, *Propriétés*, *Exécutable comme un programme* (ou
+   `chmod +x STUdio-*.AppImage`).
+3. **Double-cliquez** dessus. La page s'ouvre dans votre navigateur.
+
+STUdio continue de tourner quand vous fermez la page : relancez l'AppImage pour la retrouver, et
+utilisez le bouton « Quitter », en haut à droite, pour l'arrêter. Vos histoires restent dans le dossier
+`.studio` de votre dossier personnel, le même que celui des versions précédentes. Le journal,
+`studio-latest.log`, y est aussi.
+
+Si votre système répond que FUSE est absent, installez le paquet `fuse3`, ou lancez
+`./STUdio-…-x86_64.AppImage --appimage-extract-and-run`.
+
+## Ce que ce dépôt ajoute
+
+- **Une bibliothèque qui s'affiche vite** : 100 histoires en moins d'une seconde, contre une trentaine
+  auparavant (mesuré sur une même machine, avec des miniatures de 400 Ko).
+- **Un transfert interrompu se rattrape** : STUdio propose de nettoyer les restes et de recommencer. Il
+  ne supprime que le dossier de l'histoire concernée, et jamais celui d'une histoire présente dans
+  l'index de l'appareil.
+- **Les images de toutes tailles sont acceptées** : elles sont adaptées à l'écran sans être déformées.
+- **Les erreurs disent ce qui s'est passé et quoi faire**, et nomment la scène dont l'image ou le son
+  est illisible.
+- **Les histoires dont l'identifiant n'est pas valide** (comme `FAC5562D`) peuvent être converties.
+
+Ces ajouts ont été testés avec un appareil **simulé**, pas encore sur une vraie Lunii. Rien ne garantit
+qu'ils fonctionnent avec le firmware 3.3. **Copiez le contenu de votre Lunii sur l'ordinateur avant le
+premier transfert.**
+
+## Ce que change le fork d'Antoine Valentin
 
 Regroupé par domaine plutôt que changement par changement. Le détail est dans `TESTING.md` et dans
 l'historique des commits.
@@ -74,15 +106,13 @@ l'historique des commits.
 En cours de travail, et **pas terminé**. Ce qui est décrit ci-dessus est implémenté et testé dans les
 conditions documentées dans `TESTING.md`. Ce qui reste ouvert, et connu comme tel :
 
-- un envoi qui échoue en cours de route laisse un dossier `.content` orphelin que rien ne nettoie ;
-- cet orphelin fait ensuite **refuser** tout envoi ultérieur du même pack, ce qui est délibéré et
-  expliqué dans l'erreur — mais STUdio n'offre toujours aucun moyen supporté de résoudre l'état
-  laissé ;
+- un envoi qui échoue supprime ce qu'il a écrit, mais un débranchement ou une coupure l'en empêche : les
+  restes sont alors nettoyés au transfert suivant de la même histoire, après accord ;
 - `deletePack` retire l'entrée d'index avant le contenu : une suppression qui échoue laisse donc le
   contenu en place, déréférencé ;
 - le pilote sait lister les dossiers `.content` que l'index ne référence pas, mais rien ne l'appelle :
   un appareil n'est pas examiné à la recherche d'états partiels au branchement, et l'interface web ne
-  les montre jamais. Rien n'agit dessus non plus — ce listage est en lecture seule par conception.
+  les montre jamais. Ce listage est en lecture seule par conception.
 
 Utilisez le protocole opératoire de `FIELD-VALIDATION.md` si vous écrivez sur un appareil réel.
 
@@ -102,8 +132,8 @@ Utilisez le protocole opératoire de `FIELD-VALIDATION.md` si vous écrivez sur 
 
 ## Tests
 
-À l'heure où ces lignes sont écrites : **289 tests Java** dans la suite standard et **57 tests
-JavaScript**, tous verts, sur Linux comme sur Windows. `TESTING.md` porte les comptes à jour, le
+À l'heure où ces lignes sont écrites : **386 tests Java** dans la suite standard, dont 37 réservés à
+Windows ou à FAT32, et **64 tests JavaScript**, tous verts sur Linux. `TESTING.md` porte les comptes à jour, le
 chiffre de la suite FAT32 optionnelle et ses réserves, et fait autorité — les nombres cités ici se
 périmeront avant lui.
 
@@ -119,31 +149,22 @@ Deux réserves à connaître avant de lire quoi que ce soit dans ces nombres :
 
 ## Pour commencer
 
-La pré-release publique actuelle de ce fork est la version
-[`0.4.3-fork.2`](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2). C'est une
-**pré-release** : elle est publiée pour élargir la validation au-delà des appareils utilisés pendant
-le développement, non parce que le travail serait terminé. Lisez d'abord *État actuel* et *Limites*
-ci-dessus.
+**Sur Linux**, utilisez [l'AppImage](#sur-linux--une-appimage).
 
-Le lien de téléchargement des instructions amont ci-dessous pointe toujours vers la construction
-d'upstream, qui ne contient **aucune** des modifications décrites ici.
+**Sur Windows et macOS**, téléchargez l'archive `studio-web-ui-…-dist.zip` de la
+[dernière version publiée](https://github.com/Sousoute/Lunii-Stoudio/releases/latest), décompressez-la, puis lancez le script de démarrage de
+votre système. Il faut Java 11 ou plus récent. Les ajouts de ce dépôt n'y ont pas été essayés.
 
-**Télécharger la pré-release.** Prenez `studio-web-ui-0.4.3-fork.2-dist.zip` dans
-[cette release](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2),
-décompressez-la, puis lancez le script de démarrage correspondant à votre plate-forme. Les prérequis
-et le reste de la procédure sont ceux d'amont, décrits sous *Utilisation* ci-dessous.
-
-**Ou construire depuis les sources.** Les prérequis amont s'appliquent sans changement — Java JDK 11+
-pour l'exécuter, Maven 3+ pour le construire — mais clonez **ce** dépôt-ci et non celui qui est nommé
-dans *Pour les développeurs* :
+**Construire depuis les sources** demande Java JDK 11+ et Maven 3+ :
 
 ```
-git clone https://github.com/antoinevalentinHA/studio.git
-cd studio
+git clone https://github.com/Sousoute/Lunii-Stoudio.git
+cd Lunii-Stoudio
 mvn clean install
+packaging/appimage/build.sh    # l'AppImage, dans packaging/appimage/target/
 ```
 
-Cela produit la même **archive de distribution** dans `web-ui/target/`.
+La commande `mvn` produit l'**archive de distribution** dans `web-ui/target/`.
 
 ## Relation avec le projet amont
 
@@ -166,9 +187,7 @@ expliquait est restée, décrivant ainsi des marqueurs absents. Rien d'autre n'y
 [![Release amont](https://img.shields.io/github/v/release/marian-m12l/studio?label=release%20amont)](https://github.com/marian-m12l/studio/releases/latest)
 
 *Ce badge et les liens de téléchargement ci-dessous désignent les constructions **amont**, qui ne
-contiennent pas les changements de ce fork. La pré-release propre à ce fork est
-[`0.4.3-fork.2`](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2) — voir
-[Pour commencer](#pour-commencer).*
+contiennent pas les changements de ce fork. Pour ceux-ci, voir [Pour commencer](#pour-commencer).*
 
 > [!WARNING]
 > Le support pour les appareils V3 a été ajouté grâce à la communauté ! :partying_face:
@@ -200,7 +219,7 @@ UTILISATION
 
 ### Prérequis
 
-* Java JDK 11+
+* Java JDK 11+ (sauf sur Linux avec l'AppImage, qui contient tout)
 * Sur Windows, cette application nécessite que le pilote _libusb_ soit installé. Le moyen le plus simple pour cela est
   d'installer le logiciel officiel Luniistore\* (mais il ne doit pas être exécuté en même temps que STUdio).
 
@@ -208,9 +227,7 @@ UTILISATION
 
 * **Téléchargez** [la dernière release amont](https://github.com/marian-m12l/studio/releases/latest)
 — il s'agit de la construction d'upstream, qui ne contient pas les changements de ce fork ; pour ce
-fork, prenez plutôt l'archive de
-[sa propre pré-release](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2) —
-(ou [construisez l'application](#pour-commencer)).
+fork, voir [Pour commencer](#pour-commencer).
 * **Décompressez** l'archive de distribution
 * **Exécutez le script de lancement** : `studio-linux.sh`, `studio-macos.sh` ou `studio-windows.bat` selon votre
 plate-forme. Vous devrez probablement rendre ce fichier exécutable d'abord.
@@ -242,7 +259,7 @@ le plus récent** (mis en avant par l'interface) est transféré vers l'appareil
 *Ce fork a changé cette règle.* La date ne décide plus : quand la bibliothèque contient à la fois un
 fichier que l'appareil sait lire et quelque chose qui pourrait être converti, ce fork demande lequel
 vous voulez, sauf s'il peut prouver que le premier a été produit à partir du second. Voir
-[Ce que ce fork change](#ce-que-ce-fork-change).
+[Ce que change le fork d'Antoine Valentin](#ce-que-change-le-fork-dantoine-valentin).
 
 Quand l'appareil est branché, un panneau apparaît sur la gauche, affichant les métadonnées et les packs d'histoires de
 l'appareil. Glisser et déposer un pack depuis ou vers l'appareil commencera le transfert.
@@ -265,7 +282,8 @@ Les fichiers image peuvent utiliser les formats suivants :
 * JPEG
 * BMP (24-bits)
 
-**Les dimensions doivent être 320x240**. Les images peuvent être en couleurs, bien que certaines couleurs ne seront
+**Une image de n'importe quelle taille convient** : elle est adaptée à l'écran de l'appareil (320x240) sans
+être déformée, avec des bandes noires si nécessaire. Les images peuvent être en couleurs, bien que certaines couleurs ne seront
 certainement pas affichées fidèlement par l'écran situé derrière le boîtier en plastique. Gardez à l'esprit que la
 couleur du boîtier peut changer.
 
@@ -293,7 +311,7 @@ transfert. Cela ne concerne pas que les formats compressés : vers un pack `FS`,
 ré-encodé en BMP 4 bits/RLE, et un MP3 qui n'est pas mono/44100 Hz est ré-encodé lui aussi (un MP3
 conservé tel quel voit ses tags ID3 retirés).
 
-À l'inverse, sur le chemin `Raw`, un BMP ou un WAVE est écrit tel qu'il se présente, sans que sa
+À l'inverse, sur le chemin `Raw`, un BMP de 320x240 ou un WAVE est écrit tel qu'il se présente, sans que sa
 profondeur de bits ni ses paramètres d'échantillonnage soient vérifiés. Respecter les contraintes
 listées plus haut vous revient donc ; ce n'est pas la conversion qui le fera.
 
@@ -315,7 +333,7 @@ POUR LES DÉVELOPPEURS
 
 * Cloner ce dépôt : `git clone https://github.com/marian-m12l/studio.git`
 — il s'agit du dépôt **amont** ; pour construire ce fork, clonez plutôt
-`https://github.com/antoinevalentinHA/studio.git`, voir [Pour commencer](#pour-commencer)
+`https://github.com/Sousoute/Lunii-Stoudio.git`, voir [Pour commencer](#pour-commencer)
 * Construire l'application : `mvn clean install`
 
 Ceci créera **l'archive de distribution** dans `web-ui/target/`.

@@ -1,11 +1,17 @@
-### New version 0.4.2 with support for firmware 3.2.2 (V3 storytellers)
+### STUdio 1.0
 
-During the summer, Lunii introduced a new firmware version (3.2.2) that affected transfer of story packs.
-Thanks **again** to a community effort (namely o-daneel's effort on [Lunii.QT](https://github.com/o-daneel/Lunii.QT)), STUdio is now ready to support this new version!
+- **Linux : un seul fichier à double-cliquer**, l'AppImage. Pour l'arrêter, utilisez le bouton « Quitter » en haut à droite.
+- La bibliothèque s'affiche beaucoup plus vite.
+- Après un transfert interrompu, STUdio propose de nettoyer la Lunii et de recommencer.
+- Les images de toutes tailles sont acceptées, et les erreurs disent quoi faire.
+
+Avant votre premier transfert avec cette version, copiez le contenu de votre Lunii sur l'ordinateur.
 
 -----
 
-### La nouvelle version 0.4.2 supporte le firmware 3.2.2 (boîtes à histoires V3)
+- **Linux: a single file to double-click**, the AppImage. To stop it, use the "Quit" button at the top right.
+- The library shows up much faster.
+- After an interrupted transfer, STUdio offers to clean up the Lunii and start again.
+- Images of any size are accepted, and errors say what to do.
 
-Cet été, Lunii a sorti une nouvelle version du firmare (3.2.2), qui impacte le transfert des packs d'histoires.
-Grâce **encore une fois** aux travaux de la communauté (en particulier grâce aux travaux de o-daneel sur [Lunii.QT](https://github.com/o-daneel/Lunii.QT)), STUdio supporte maintenant cette nouvelle version !
+Before your first transfer with this version, copy the content of your Lunii to your computer.

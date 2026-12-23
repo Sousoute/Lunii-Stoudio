@@ -27,3 +27,14 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         path: web-ui/target/*.zip
+    - name: Build the Linux AppImage
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes desktop-file-utils
+        packaging/appimage/build.sh
+    - name: Upload the AppImage
+      uses: actions/upload-artifact@v4
+      with:
+        name: STUdio-AppImage
+        path: packaging/appimage/target/*.AppImage
+        if-no-files-found: error

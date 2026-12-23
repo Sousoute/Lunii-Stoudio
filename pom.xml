@@ -12,7 +12,7 @@
 
     <groupId>studio</groupId>
     <artifactId>studio-parent</artifactId>
-    <version>0.5.0</version>
+    <version>1.0</version>
 
     <packaging>pom</packaging>
 

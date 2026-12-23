@@ -1,17 +1,50 @@
 About this fork
 ===============
 
-This is a fork of [marian-m12l/studio](https://github.com/marian-m12l/studio), maintained
-independently and focused on **robustness in real use**: making the device detect reliably, making
-failures report honestly, and progressively hardening what STUdio writes to the card. The upstream
-project has seen little activity recently; this fork keeps the same purpose, licence and
-attribution, and adds fixes, tests and characterization work on top.
+[Instructions en français](README_fr.md)
 
-**It is work in progress, not a finished product.** Several parts of the write path are still open,
-and nothing here claims to survive a power cut. Read *Current status* and *Limitations* below before
-deciding whether it fits your use.
+STUdio lets you create story packs and transfer them to and from the Lunii storyteller.
 
-## What this fork changes
+This repository brings together the work of three sources:
+
+- [marian-m12l/studio](https://github.com/marian-m12l/studio), the original software, whose
+  reverse engineering everything rests upon;
+- [antoinevalentinHA/studio](https://github.com/antoinevalentinHA/studio), by Antoine Valentin with
+  [@lgnap](https://github.com/lgnap): reliable detection and transfers, and the tests;
+- what this repository adds, described below.
+
+## On Linux: an AppImage
+
+A single file, with nothing to install, not even Java.
+
+1. **Download** `STUdio-…-x86_64.AppImage` from the [latest release](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
+2. **Allow it to run**: right click, *Properties*, *Executable as Program* (or
+   `chmod +x STUdio-*.AppImage`).
+3. **Double-click** it. The page opens in your browser.
+
+STUdio keeps running when you close the page: start the AppImage again to get it back, and use the
+"Quit" button, at the top right, to stop it. Your story packs stay in the `.studio` folder of your home
+folder, the same one previous versions use. The log, `studio-latest.log`, is there too.
+
+If your system says that FUSE is missing, install the `fuse3` package, or run
+`./STUdio-…-x86_64.AppImage --appimage-extract-and-run`.
+
+## What this repository adds
+
+- **A library that shows up quickly**: 100 story packs in less than a second, down from about thirty
+  (measured on the same machine, with 400 KB thumbnails).
+- **An interrupted transfer can be recovered from**: STUdio offers to clean up what is left and start
+  again. It only removes the folder of the story pack at hand, and never one that belongs to a pack in
+  the index of the device.
+- **Images of any size are accepted**: they are fitted to the screen without distortion.
+- **Errors say what happened and what to do**, and name the scene whose image or sound is unreadable.
+- **Story packs whose identifier is invalid** (such as `FAC5562D`) can be converted.
+
+These additions were tested with a **simulated** device, not yet on a real Lunii. Nothing guarantees
+that they work with firmware 3.3. **Copy the content of your Lunii to your computer before the first
+transfer.**
+
+## What Antoine Valentin's fork changes
 
 Grouped by area rather than listed change by change. The detail is in `TESTING.md` and the commit
 history.
@@ -74,14 +107,13 @@ history.
 Actively worked on, and **not finished**. What is described above is implemented and tested in the
 conditions documented in `TESTING.md`. What is still open, and known to be:
 
-- an upload that fails part-way leaves an orphan `.content` folder that nothing cleans up;
-- that orphan then makes every later upload of the same pack **refuse**, which is deliberate and
-  explained in the error — but STUdio still offers no supported way to resolve the state it leaves;
+- an upload that fails removes what it wrote, but unplugging the device or a power cut prevents it: what
+  is left is then cleaned up by the next transfer of the same pack, after asking;
 - `deletePack` removes the index entry before the content, so a failed removal leaves the content
   behind, de-indexed;
 - the driver can list `.content` folders the index does not reference, but nothing calls it: a
   device is not examined for partial states when it is plugged in, and the web UI never shows them.
-  Nothing acts on them either — the listing is read-only by design.
+  The listing is read-only by design.
 
 Use the operational protocol in `FIELD-VALIDATION.md` if you are writing to a real device.
 
@@ -98,8 +130,8 @@ Use the operational protocol in `FIELD-VALIDATION.md` if you are writing to a re
 
 ## Testing
 
-At the time of writing: **289 Java tests** in the standard suite and **57 JavaScript tests**, all
-green, on Linux and on Windows. `TESTING.md` holds the current counts, the opt-in FAT32 figure and
+At the time of writing: **386 Java tests** in the standard suite, 37 of which only run on Windows or
+FAT32, and **64 JavaScript tests**, all green on Linux. `TESTING.md` holds the current counts, the opt-in FAT32 figure and
 its caveats, and is the authority — the numbers here will go stale before it does.
 
 Two caveats worth knowing before reading anything into any of those numbers:
@@ -113,29 +145,22 @@ Two caveats worth knowing before reading anything into any of those numbers:
 
 ## Getting started
 
-The current public pre-release of this fork is
-[`0.4.3-fork.2`](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2). It is a
-**pre-release**: published to widen validation beyond the devices used during development, not
-because the work is finished. Read *Current status* and *Limitations* above first.
+**On Linux**, use [the AppImage](#on-linux-an-appimage).
 
-The download link in the upstream instructions below still points at upstream's own build, which
-does **not** contain any of the changes described here.
+**On Windows and macOS**, download the `studio-web-ui-…-dist.zip` archive of the
+[latest release](https://github.com/Sousoute/Lunii-Stoudio/releases/latest), unzip it, then run the launcher script for your system. It needs
+Java 11 or later. What this repository adds has not been tried there.
 
-**Download the pre-release.** Take `studio-web-ui-0.4.3-fork.2-dist.zip` from
-[that release](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2), unzip it, and
-run the launcher script for your platform. The prerequisites and the rest of the procedure are the
-upstream ones, described under *Usage* below.
-
-**Or build from source.** The upstream prerequisites apply unchanged — Java JDK 11+ to run it,
-Maven 3+ to build it — but clone **this** repository rather than the one named in *For developers*:
+**Building from source** takes Java JDK 11+ and Maven 3+:
 
 ```
-git clone https://github.com/antoinevalentinHA/studio.git
-cd studio
+git clone https://github.com/Sousoute/Lunii-Stoudio.git
+cd Lunii-Stoudio
 mvn clean install
+packaging/appimage/build.sh    # the AppImage, in packaging/appimage/target/
 ```
 
-That produces the same distribution archive in `web-ui/target/`.
+The `mvn` command produces the **distribution archive** in `web-ui/target/`.
 
 ## Relationship to upstream
 
@@ -173,9 +198,7 @@ text described markers no longer present. Nothing else in it is edited.
 [![Upstream release](https://img.shields.io/github/v/release/marian-m12l/studio?label=upstream%20release)](https://github.com/marian-m12l/studio/releases/latest)
 
 *This badge and the download links below refer to **upstream** builds, which do not include this
-fork's changes. This fork's own pre-release is
-[`0.4.3-fork.2`](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2) — see
-[Getting started](#getting-started).*
+fork's changes. For those, see [Getting started](#getting-started).*
 
 > [!WARNING]
 > Support for V3 devices has been added thanks to the community effort! :partying_face:
@@ -207,17 +230,15 @@ USAGE
 
 ### Prerequisite
 
-* Java JDK 11+
+* Java JDK 11+ (except on Linux with the AppImage, which has everything inside)
 * On Windows, this application requires the _libusb_ driver to be installed. The easiest way to achieve this is to have
   the official Luniistore\* software installed (but not running).
 
 ### Installation
 
 * **Download** [the latest upstream release](https://github.com/marian-m12l/studio/releases/latest)
-— this is upstream's build and does not contain this fork's changes; for this fork, take the archive
-from [its own pre-release](https://github.com/antoinevalentinHA/studio/releases/tag/0.4.3-fork.2)
-instead —
-(alternatively, you can [build the application](#for-developers)).
+— this is upstream's build and does not contain this fork's changes; for this fork, see
+[Getting started](#getting-started).
 * **Unzip** the distribution archive
 * **Run the launcher script**: either `studio-linux.sh`, `studio-macos.sh` or `studio-windows.bat` depending on your
 platform. You may need to make them executable first.
@@ -247,7 +268,7 @@ Variations of a given story pack are grouped together in the UI for better reada
 *This fork changed that rule.* Recency no longer decides: when the library holds both a file the
 device can read and something that could be converted into one, this fork asks which you mean,
 unless it can prove the first was produced from the second. See
-[What this fork changes](#what-this-fork-changes).
+[What Antoine Valentin's fork changes](#what-antoine-valentins-fork-changes).
 
 When the device is plugged, **another pane will appear on the left side**, showing the device metadata and story packs.
 **Dragging and dropping** a pack from or to the device will initiate the transfer.
@@ -271,7 +292,8 @@ Image files may use the following formats:
 * JPEG
 * BMP (24-bits)
 
-**Image dimensions must be 320x240**. Images may use colors, even though some colors may not render accurately due to
+**An image of any size will do**: it is fitted to the screen of the device (320x240) without distortion,
+with black bands where needed. Images may use colors, even though some colors may not render accurately due to
 the screen being behind the plastic cover. Bear in mind that the color of the cover may change.
 
 ##### Audio
@@ -297,7 +319,7 @@ limited to the compressed formats: transferring to an `FS` pack re-encodes a 24-
 4-bit RLE BMP, and re-encodes an MP3 that is not mono/44100 Hz (an MP3 kept as it is has its ID3
 tags removed).
 
-Conversely, on the `Raw` path a BMP or a WAVE file is written out as it stands, its bit depth and
+Conversely, on the `Raw` path a 320x240 BMP or a WAVE file is written out as it stands, its bit depth and
 its sample parameters unchecked. Meeting the constraints listed above is therefore yours to do, not
 something the conversion will fix.
 
@@ -318,7 +340,7 @@ FOR DEVELOPERS
 
 * Clone this repository: `git clone https://github.com/marian-m12l/studio.git`
 — that is **upstream's** repository; to build this fork clone
-`https://github.com/antoinevalentinHA/studio.git` instead, see [Getting started](#getting-started)
+`https://github.com/Sousoute/Lunii-Stoudio.git` instead, see [Getting started](#getting-started)
 * Build the application: `mvn clean install`
 
 This will produce the **distribution archive** in `web-ui/target/`.
