@@ -4,12 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-export function hashDataUrl(dataUrl) {
-    // Convert data url to byte array
-    let bytes = Uint8Array.from(
-        atob(dataUrl.substring(dataUrl.indexOf(',') + 1)),
-        c => c.charCodeAt(0)
-    );
+export function hashBytes(bytes) {
     // Compute sha1 hash and convert to hex string
     return window.crypto.subtle.digest('SHA-1', bytes)
         .then(hash => hexString(hash));

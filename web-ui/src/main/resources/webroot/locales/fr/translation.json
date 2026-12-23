@@ -251,7 +251,8 @@
       "verifyDiagramNightModeNoActionNodes": "Le mode nuit est activé mais le diagramme ne contient aucun nœud d'action.",
       "noEntryPoint": "Votre histoire n'a pas de début. Faites glisser un « Nœud départ » depuis la colonne de gauche, reliez-le à la suite, puis enregistrez.",
       "loadedDamaged": "Il manque des éléments à cette histoire. Le panneau « À réparer » vous mène à chacun d'eux.",
-      "allRepaired": "Tout est réparé. Enregistrez votre histoire."
+      "allRepaired": "Tout est réparé. Enregistrez votre histoire.",
+      "loadingProgress": "Chargement de l'histoire : {{done}} sons et images sur {{total}}..."
     },
     "viewer": {
       "missingPrev": "Impossible de trouver l'option précédente.",

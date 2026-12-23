@@ -48,6 +48,15 @@ describe('a story opened in the editor', () => {
     beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
     afterEach(() => jest.restoreAllMocks());
 
+    it('tells how far it is, one file at a time', async () => {
+        const seen = [];
+
+        await readFromArchive(await archive(story()), { ...names, onProgress: (done, total) => seen.push([done, total]) });
+
+        // The three sounds and the thumbnail
+        expect(seen).toEqual([[1, 4], [2, 4], [3, 4], [4, 4]]);
+    });
+
     it('has nothing to repair when nothing is missing', async () => {
         const { model, damaged } = await read(story());
 

@@ -6,7 +6,8 @@
 
 import JSZip from 'jszip';
 
-import {hashDataUrl} from "./hash";
+import {bytesOf} from "./dataUrl";
+import {hashBytes} from "./hash";
 
 
 export async function writeToArchive(diagramModel) {
@@ -14,8 +15,25 @@ export async function writeToArchive(diagramModel) {
     var zip = new JSZip();
     var zipAssets = zip.folder('assets');
 
-    // Keep track of written assets
-    let written = [];
+    // Stores an asset as a separate file in the archive, once, and resolves to its name. One at a time:
+    // all the sounds of a story at once do not fit in memory.
+    const written = new Set();
+    let previous = Promise.resolve();
+    const store = dataUrl => {
+        if (!dataUrl) {
+            return Promise.resolve(null);
+        }
+        previous = previous.then(async () => {
+            const bytes = bytesOf(dataUrl);
+            const file = await hashBytes(bytes) + extensionFromDataUrl(dataUrl);
+            if (!written.has(file)) {
+                zipAssets.file(file, bytes);
+                written.add(file);
+            }
+            return file;
+        });
+        return previous;
+    };
 
 
     // Actual action nodes
@@ -91,24 +109,8 @@ export async function writeToArchive(diagramModel) {
         .filter(node => node.getType() === 'stage' || node.getType() === 'cover' || node.getType() === 'story')
         .map(async node => {
             // Store assets as separate files in archive
-            let imageFile = null;
-            if (node.getImage()) {
-                let hash = await hashDataUrl(node.getImage());
-                imageFile = hash + extensionFromDataUrl(node.getImage());
-                if (written.indexOf(imageFile) === -1) {
-                    zipAssets.file(imageFile, node.getImage().substring(node.getImage().indexOf(',') + 1), {base64: true});
-                    written.push(imageFile);
-                }
-            }
-            let audioFile = null;
-            if (node.getAudio()) {
-                let hash = await hashDataUrl(node.getAudio());
-                audioFile = hash + extensionFromDataUrl(node.getAudio());
-                if (written.indexOf(audioFile) === -1) {
-                    zipAssets.file(audioFile, node.getAudio().substring(node.getAudio().indexOf(',')+1), {base64: true});
-                    written.push(audioFile);
-                }
-            }
+            const imageFile = await store(node.getImage());
+            const audioFile = await store(node.getAudio());
             let coverNode = diagramModel.getEntryPoint();
             let firstUsefulNode = (coverNode.okPort && coverNode.okPort.getLinks() && Object.values(coverNode.okPort.getLinks()).length > 0) ? Object.values(coverNode.okPort.getLinks())[0].getForwardTargetPort() : null;
             let okTarget = (node.okPort && node.okPort.getLinks() && Object.values(node.okPort.getLinks()).length > 0)
@@ -153,15 +155,7 @@ export async function writeToArchive(diagramModel) {
             .filter(node => node.getType() === 'menu')
             .map(async node => {
                 // Store assets as separate files in archive
-                let questionAudioFile = null;
-                if (node.getQuestionAudio()) {
-                    let hash = await hashDataUrl(node.getQuestionAudio());
-                    questionAudioFile = hash + extensionFromDataUrl(node.getQuestionAudio());
-                    if (written.indexOf(questionAudioFile) === -1) {
-                        zipAssets.file(questionAudioFile, node.getQuestionAudio().substring(node.getQuestionAudio().indexOf(',')+1), {base64: true});
-                        written.push(questionAudioFile);
-                    }
-                }
+                const questionAudioFile = await store(node.getQuestionAudio());
                 // Stage node for the question
                 let questionStageNode = {
                     uuid: menuNodeQuestionStageUuid(node),
@@ -180,24 +174,8 @@ export async function writeToArchive(diagramModel) {
                 // For each option
                 let optionStageNodes = node.optionsStages.map(async (os,idx) => {
                     // Store assets as separate files in archive
-                    let imageFile = null;
-                    if (os.image) {
-                        let hash = await hashDataUrl(os.image);
-                        imageFile = hash + extensionFromDataUrl(os.image);
-                        if (written.indexOf(imageFile) === -1) {
-                            zipAssets.file(imageFile, os.image.substring(os.image.indexOf(',') + 1), {base64: true});
-                            written.push(imageFile);
-                        }
-                    }
-                    let audioFile = null;
-                    if (os.audio) {
-                        let hash = await hashDataUrl(os.audio);
-                        audioFile = hash + extensionFromDataUrl(os.audio);
-                        if (written.indexOf(audioFile) === -1) {
-                            zipAssets.file(audioFile, os.audio.substring(os.audio.indexOf(',')+1), {base64: true});
-                            written.push(audioFile);
-                        }
-                    }
+                    const imageFile = await store(os.image);
+                    const audioFile = await store(os.audio);
                     // OK transition follows the 'menu' node's output ports
                     let okTarget = (node.optionsOut[idx] && node.optionsOut[idx].getLinks() && Object.values(node.optionsOut[idx].getLinks()).length > 0) ? Object.values(node.optionsOut[idx].getLinks())[0].getForwardTargetPort() : null;
                     // Home transition goes back to the incoming node or to the pack selection
@@ -254,7 +232,7 @@ export async function writeToArchive(diagramModel) {
     stageNodes = stageNodes.reduce((acc, node) => (node.uuid === entryPointUuid) ? [node, ...acc] : [...acc, node], []);
 
     if (diagramModel.thumbnail) {
-        zip.file('thumbnail.png', diagramModel.thumbnail.substring(diagramModel.thumbnail.indexOf(',')+1), {base64: true});
+        zip.file('thumbnail.png', bytesOf(diagramModel.thumbnail));
     }
 
     let storyJson = {

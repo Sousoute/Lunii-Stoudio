@@ -13,6 +13,7 @@ import CoverNodeModel from "../components/diagram/models/CoverNodeModel";
 import MenuNodeModel from "../components/diagram/models/MenuNodeModel";
 import StoryNodeModel from "../components/diagram/models/StoryNodeModel";
 import PackDiagramModel from "../components/diagram/models/PackDiagramModel";
+import {toDataUrl} from "./dataUrl";
 
 
 /** More than what any format of the device holds: beyond, it is not a number of choices */
@@ -27,6 +28,7 @@ const MAX_OPTIONS = 256;
  *
  * `defaults` names what the story does not: its `title` and `thumbnail`, and its nodes, from their
  * number, with `stage` and `action`. Stories that come from a device have no names.
+ * `defaults.onProgress` is told how many images and sounds were read, and out of how many.
  */
 export async function readFromArchive(file, defaults = {}) {
     let archive, json;
@@ -57,9 +59,9 @@ export async function readFromArchive(file, defaults = {}) {
     // Async load from asset files
     const load = (fileName, stage, kind, set) => {
         if (fileName) {
-            assets.push(archive.asset(fileName).then(content => {
+            assets.push(() => archive.asset(fileName).then(content => {
                 if (content) {
-                    set(dataUrlPrefix(fileName) + content);
+                    set(content);
                 } else {
                     stage.lost[kind] = true;
                     damaged = true;
@@ -80,8 +82,8 @@ export async function readFromArchive(file, defaults = {}) {
         }
     };
 
-    assets.push(archive.thumbnail().then(content => {
-        loadedModel.thumbnail = content ? dataUrlPrefix('thumbnail.png') + content : (defaults.thumbnail || null);
+    assets.push(() => archive.thumbnail().then(content => {
+        loadedModel.thumbnail = content || defaults.thumbnail || null;
     }));
 
 
@@ -261,8 +263,13 @@ export async function readFromArchive(file, defaults = {}) {
     });
 
 
-    // Wait for asset promises
-    await Promise.all(assets);
+    // Read assets one at a time: all the sounds of a story at once do not fit in memory
+    for (let i = 0; i < assets.length; i++) {
+        await assets[i]();
+        if (defaults.onProgress) {
+            defaults.onProgress(i + 1, assets.length);
+        }
+    }
 
     stageNodes.forEach(node => loadedModel.addNode(node));
     actionNodes.forEach(node => loadedModel.addNode(node));
@@ -317,7 +324,8 @@ async function openArchive(file) {
     const read = async path => {
         const entry = files.get(folder + path.toLowerCase());
         try {
-            return (entry && await entry.async('base64')) || null;
+            const bytes = entry && await entry.async('uint8array');
+            return bytes && bytes.length > 0 ? await toDataUrl(bytes, mimeTypeOf(path)) : null;
         } catch (e) {
             console.error('unreadable file in the archive: ' + path, e);
             return null;
@@ -330,25 +338,25 @@ async function openArchive(file) {
     };
 }
 
-function dataUrlPrefix(assetFileName) {
+function mimeTypeOf(assetFileName) {
     let extension = assetFileName.substring(assetFileName.lastIndexOf('.')).toLowerCase();
     switch (extension) {
         case '.bmp':
-            return 'data:image/bmp;base64,';
+            return 'image/bmp';
         case '.png':
-            return 'data:image/png;base64,';
+            return 'image/png';
         case '.jpg':
         case '.jpeg':
-            return 'data:image/jpeg;base64,';
+            return 'image/jpeg';
         case '.wav':
-            return 'data:audio/x-wav;base64,';
+            return 'audio/x-wav';
         case '.mp3':
-            return 'data:audio/mpeg;base64,';
+            return 'audio/mpeg';
         case '.ogg':
         case '.oga':
-            return 'data:audio/ogg;base64,';
+            return 'audio/ogg';
         default:
-            return 'data:application/octet-stream;base64,';
+            return 'application/octet-stream';
     }
 }
 

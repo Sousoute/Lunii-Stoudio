@@ -251,7 +251,8 @@
       "verifyDiagramNightModeNoActionNodes": "Night mode is enabled but the diagram does not contain any action node.",
       "noEntryPoint": "Your story has no beginning. Drag a \"Cover Node\" from the left column, link it to what follows, then save.",
       "loadedDamaged": "Parts of this story are missing. The \"To repair\" panel leads you to each of them.",
-      "allRepaired": "Everything is repaired. Save your story."
+      "allRepaired": "Everything is repaired. Save your story.",
+      "loadingProgress": "Loading story: {{done}} sounds and images out of {{total}}..."
     },
     "viewer": {
       "missingPrev": "Cannot find previous option.",

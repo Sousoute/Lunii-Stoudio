@@ -385,7 +385,8 @@ const openInEditor = (dispatch, fetchArchive, filenameOf, defaults, t) => {
             ...defaults,
             title: defaults.title || t('editor.unnamed.title'),
             stage: number => t('editor.unnamed.stage', { number }),
-            action: number => t('editor.unnamed.action', { number })
+            action: number => t('editor.unnamed.action', { number }),
+            onProgress: (done, total) => toast.update(toastId, { render: t('toasts.editor.loadingProgress', { done, total }), autoClose: false })
         }))
         .then(({ model, damaged }) => {
             const errors = damaged ? verifyDiagram(model, t) : {};
