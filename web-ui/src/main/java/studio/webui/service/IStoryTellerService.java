@@ -37,4 +37,7 @@ public interface IStoryTellerService {
     CompletableFuture<Optional<String>> extractPack(String uuid, File destFile);
 
     CompletableFuture<Void> dump(String outputPath);
+
+    /** Whether a pack is on its way to or from the device, which quitting would leave half done. */
+    boolean isTransferring();
 }

@@ -287,4 +287,8 @@ public class MockStoryTellerService implements IStoryTellerService {
         return CompletableFuture.completedFuture(null);
     }
 
+    @Override
+    public boolean isTransferring() {
+        return false;
+    }
 }

@@ -10,11 +10,14 @@ import io.vertx.config.ConfigRetriever;
 import io.vertx.config.ConfigRetrieverOptions;
 import io.vertx.config.ConfigStoreOptions;
 import io.vertx.core.Future;
+import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
+import io.vertx.ext.web.client.HttpResponse;
 import io.vertx.ext.web.client.WebClient;
 
 public class EvergreenService {
@@ -58,55 +61,41 @@ public class EvergreenService {
 
     public Future<JsonObject> latest() {
         // Latest available release (from github)
-        Future<JsonObject> future = Future.future();
-        webClient
-                .get(443, GITHUB_API_FQDN, GITHUB_API_LATEST_RELEASE)
-                .ssl(true)
-                .send(ar -> {
-                    if (ar.succeeded()) {
-                        future.tryComplete(ar.result().bodyAsJsonObject());
-                    } else {
-                        future.tryFail(ar.cause());
-                    }
-                });
-        return future;
+        return get(GITHUB_API_FQDN, GITHUB_API_LATEST_RELEASE).map(response ->
+                // There may be no release at all, and then nothing newer than this version
+                response.statusCode() == 404 ? new JsonObject() : successful(response).bodyAsJsonObject());
     }
 
     public Future<JsonObject> announce() {
-        Future<JsonObject> future = Future.future();
         // Get announce's last modification date (from github)
-        webClient
-                .get(443, GITHUB_API_FQDN, GITHUB_API_ANNOUNCE_COMMIT)
-                .ssl(true)
-                .send(ar -> {
-                    if (ar.succeeded()) {
-                        JsonArray commits = ar.result().bodyAsJsonArray();
-                        if (commits.size() == 0) {
-                             // First announce
-                            future.tryComplete(new JsonObject()
-                                    .put("date", "2020-05-12T00:00:00.000Z")
-                                    .put("content", GITHUB_API_BUILTIN_ANNOUNCE_CONTENT_EN + "\n\n-----\n\n" + GITHUB_API_BUILTIN_ANNOUNCE_CONTENT_FR)
-                            );
-                        } else {
-                            String commitDate = commits.getJsonObject(0).getJsonObject("commit").getJsonObject("committer").getString("date");
-                            // Get announce content (from github)
-                            webClient
-                                    .get(443, GITHUB_RAW_FQDN, GITHUB_API_ANNOUNCE_CONTENT)
-                                    .ssl(true)
-                                    .send(ar2 -> {
-                                        if (ar2.succeeded()) {
-                                            String content = ar2.result().bodyAsString();
-                                            future.tryComplete(new JsonObject().put("date", commitDate).put("content", content));
-                                        } else {
-                                            future.tryFail(ar2.cause());
-                                        }
-                                    });
-                        }
-                    } else {
-                        future.tryFail(ar.cause());
-                    }
-                });
-        return future;
+        return get(GITHUB_API_FQDN, GITHUB_API_ANNOUNCE_COMMIT).compose(commitsResponse -> {
+            JsonArray commits = successful(commitsResponse).bodyAsJsonArray();
+            if (commits.isEmpty()) {
+                // First announce
+                return Future.succeededFuture(new JsonObject()
+                        .put("date", "2020-05-12T00:00:00.000Z")
+                        .put("content", GITHUB_API_BUILTIN_ANNOUNCE_CONTENT_EN + "\n\n-----\n\n" + GITHUB_API_BUILTIN_ANNOUNCE_CONTENT_FR)
+                );
+            }
+            String commitDate = commits.getJsonObject(0).getJsonObject("commit").getJsonObject("committer").getString("date");
+            // Get announce content (from github)
+            return get(GITHUB_RAW_FQDN, GITHUB_API_ANNOUNCE_CONTENT).map(contentResponse ->
+                    new JsonObject().put("date", commitDate).put("content", successful(contentResponse).bodyAsString()));
+        });
+    }
+
+    private Future<HttpResponse<Buffer>> get(String host, String path) {
+        Promise<HttpResponse<Buffer>> response = Promise.promise();
+        webClient.get(443, host, path).ssl(true).timeout(10_000).send(response);
+        return response.future();
+    }
+
+    /** Something other than GitHub may well answer: a proxy, or the sign-in page of a public network. */
+    private static HttpResponse<Buffer> successful(HttpResponse<Buffer> response) {
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException("Unexpected answer: " + response.statusCode() + " " + response.statusMessage());
+        }
+        return response;
     }
 
 }

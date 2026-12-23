@@ -5,7 +5,8 @@
     "buttons": {
       "library": "Bibliothèque",
       "editor": "Éditeur",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "quit": "Quitter STUdio"
     }
   },
 
@@ -156,6 +157,7 @@
   },
 
   "toasts": {
+    "quittingFailed": "STUdio n'a pas pu s'arrêter.",
     "channel": {
       "lost": "Connexion au suivi interrompue. Un transfert en cours n'est pas affecté. Reconnexion...",
       "restored": "Connexion au suivi rétablie."
@@ -259,7 +261,7 @@
         }
       },
       "loadingFailed": "Échec du chargement de la version actuelle.",
-      "fetchingFailed": "Pas de connexion à Internet : impossible de vérifier s'il existe une nouvelle version. STUdio fonctionne normalement."
+      "fetchingFailed": "Impossible de vérifier s'il existe une nouvelle version (pas de connexion à Internet ?). STUdio fonctionne normalement."
     },
     "reportIssue": "Signaler cette anomalie"
   },
@@ -338,6 +340,14 @@
         "cancel": "Annuler"
       }
     },
+    "quit": {
+      "title": "Quitter STUdio ?",
+      "content": "Si vous avez modifié une histoire dans l'éditeur, enregistrez-la d'abord : sinon, vos changements seront perdus.",
+      "quit": "Quitter",
+      "cancel": "Annuler",
+      "done": "STUdio est arrêté.",
+      "closeTab": "Vous pouvez fermer cet onglet. Pour revenir, lancez de nouveau STUdio."
+    },
     "settings": {
       "title": "Paramètres",
       "announceOptOut": "Désactiver les annonces : ",
@@ -365,6 +375,7 @@
     "AUDIO_UNREADABLE": "Le son de « {{detail}} » ne peut pas être lu. Ouvrez l'histoire dans l'éditeur, remplacez ce son par un fichier MP3, OGG ou WAV, enregistrez, puis recommencez.",
     "COMPUTER_DISK_FULL": "Le disque de l'ordinateur est plein. Libérez de la place, puis recommencez.",
     "PERMISSION_DENIED": "L'ordinateur a refusé l'accès à « {{detail}} ». Vérifiez que ce fichier ou ce dossier vous appartient et qu'il n'est pas ouvert dans un autre logiciel.",
+    "BUSY": "Un transfert est en cours. Attendez qu'il soit terminé pour quitter STUdio, sans débrancher la Lunii.",
     "SERVER_UNREACHABLE": "STUdio ne répond plus : il a sans doute été fermé. Relancez-le, puis rechargez cette page.",
     "UNKNOWN": "Recommencez l'opération. Si l'erreur revient, relancez STUdio. Si elle persiste, signalez-la : les détails techniques seront joints."
   }

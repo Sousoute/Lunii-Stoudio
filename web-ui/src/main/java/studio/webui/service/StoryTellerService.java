@@ -432,4 +432,8 @@ public class StoryTellerService implements IStoryTellerService {
                 );
     }
 
+    @Override
+    public boolean isTransferring() {
+        return TransferReporter.isAnyUnderWay();
+    }
 }

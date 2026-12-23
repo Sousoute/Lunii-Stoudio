@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=STUdio
+Comment=Create and transfer story packs to and from the Lunii storyteller
+Comment[fr]=Créer des histoires et les transférer de et vers la Fabrique à Histoires Lunii
+Exec=AppRun
+Icon=studio
+Terminal=false
+Categories=AudioVideo;Audio;

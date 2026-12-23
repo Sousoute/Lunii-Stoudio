@@ -14,6 +14,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import Switch from "react-switch";
 
 import {AppContext} from './AppContext';
+import IssueReportToast from './components/IssueReportToast';
 import Modal from './components/Modal';
 import PackEditor from './components/diagram/PackEditor';
 import PackLibrary from './components/PackLibrary';
@@ -32,6 +33,7 @@ import {
     setAnnounceOptOut,
     setAllowEnriched
 } from "./actions";
+import {quitApplication} from "./services/application";
 import {generateFilename} from "./utils/packs";
 import {
     LOCAL_STORAGE_ANNOUNCE_LAST_SHOWN
@@ -54,7 +56,9 @@ class App extends React.Component {
             shown: null,
             viewer: null,
             announce: null,
-            showSettings: false
+            showSettings: false,
+            showQuit: false,
+            stopped: false
         };
     }
 
@@ -184,6 +188,29 @@ class App extends React.Component {
         this.setState({showSettings: false});
     };
 
+    showQuit = () => {
+        this.setState({showQuit: true});
+    };
+
+    dismissQuitDialog = () => {
+        this.setState({showQuit: false});
+    };
+
+    quit = () => {
+        const { t } = this.props;
+        this.dismissQuitDialog();
+        quitApplication()
+            .then(() => {
+                // Closed on purpose: nothing to warn about, and nothing to reconnect to
+                this.state.channel.close();
+                this.setState({stopped: true});
+            })
+            .catch(e => {
+                console.error('failed to quit', e);
+                toast.error(<IssueReportToast content={<>{t('toasts.quittingFailed')}</>} error={e} />, { autoClose: false });
+            });
+    };
+
     onAnnounceOptOutChanged = (announceOptOut) => {
         this.props.setAnnounceOptOut(announceOptOut);
     };
@@ -194,6 +221,14 @@ class App extends React.Component {
 
     render() {
         const { t, i18n } = this.props;
+        if (this.state.stopped) {
+            return (
+                <div className="App stopped">
+                    <h1>{t('dialogs.quit.done')}</h1>
+                    <p>{t('dialogs.quit.closeTab')}</p>
+                </div>
+            );
+        }
         return (
             <AppContext.Provider value={{channel: this.state.channel}}>
                 <div className="App">
@@ -220,6 +255,15 @@ class App extends React.Component {
                                                    ]}
                                                    onClose={this.dismissSettingsDialog}
                     />}
+                    {this.state.showQuit && <Modal id={`quit-dialog`}
+                                                   title={t('dialogs.quit.title')}
+                                                   content={<p>{t('dialogs.quit.content')}</p>}
+                                                   buttons={[
+                                                       { label: t('dialogs.quit.cancel'), onClick: this.dismissQuitDialog},
+                                                       { label: t('dialogs.quit.quit'), onClick: this.quit}
+                                                   ]}
+                                                   onClose={this.dismissQuitDialog}
+                    />}
                     {this.state.viewer}
                     <header className="App-header">
                         <div className="flags">
@@ -234,6 +278,7 @@ class App extends React.Component {
                         <div className="controls">
                             <span title={t('header.buttons.library')} className={`btn glyphicon glyphicon-film ${this.state.shown === 'library' && 'active'}`} onClick={this.showLibrary}/>
                             <span title={t('header.buttons.editor')} className={`btn glyphicon glyphicon-edit ${this.state.shown === 'editor' && 'active'}`} onClick={this.showEditor}/>
+                            <span title={t('header.buttons.quit')} className="btn glyphicon glyphicon-off" onClick={this.showQuit}/>
                         </div>
                     </header>
                     {this.state.shown === 'library' && <PackLibrary/>}

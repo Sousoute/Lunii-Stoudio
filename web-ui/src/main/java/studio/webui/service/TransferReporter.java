@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 
 /** Tells the page how one transfer is going, and how it ended. */
@@ -29,6 +30,9 @@ class TransferReporter implements TransferProgressListener {
      */
     private static final Executor ONCE_THE_PAGE_LISTENS = CompletableFuture.delayedExecutor(500, TimeUnit.MILLISECONDS);
 
+    /** How many transfers are under way, in the whole application. */
+    private static final AtomicInteger UNDER_WAY = new AtomicInteger();
+
     private final Logger LOGGER = LoggerFactory.getLogger(TransferReporter.class);
 
     private final EventBus eventBus;
@@ -36,6 +40,10 @@ class TransferReporter implements TransferProgressListener {
 
     TransferReporter(EventBus eventBus) {
         this.eventBus = eventBus;
+    }
+
+    static boolean isAnyUnderWay() {
+        return UNDER_WAY.get() > 0;
     }
 
     /**
@@ -51,6 +59,8 @@ class TransferReporter implements TransferProgressListener {
                 throw OperationFailure.of(explain.apply(failure));
             });
         }
+        UNDER_WAY.incrementAndGet();
+        transfer.whenComplete((status, failure) -> UNDER_WAY.decrementAndGet());
         transfer.whenCompleteAsync((status, failure) -> {
             JsonObject outcome = new JsonObject().put("success", failure == null);
             if (failure != null) {

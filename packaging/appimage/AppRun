@@ -1,0 +1,17 @@
+#!/bin/sh
+# Entry point of the AppImage.
+
+HERE="$(dirname "$(readlink -f "$0")")"
+
+# STUdio writes its log and the files it receives in the current directory, which is anything when
+# it is started from an icon.
+mkdir -p "$HOME/.studio"
+cd "$HOME/.studio" || exit 1
+
+# Without a UTF-8 locale, Java cannot open files whose name has accents
+case "${LC_ALL:-${LC_CTYPE:-$LANG}}" in
+    *[Uu][Tt][Ff]8* | *[Uu][Tt][Ff]-8*) ;;
+    *) export LC_ALL=C.UTF-8 ;;
+esac
+
+JAVA="$HERE/usr/lib/java/bin/java" exec "$HERE/usr/lib/studio/studio-linux.sh"

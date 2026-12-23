@@ -7,9 +7,11 @@
 package studio.webui;
 
 import io.vertx.core.AbstractVerticle;
+import io.vertx.core.Promise;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.json.Json;
+import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import io.vertx.ext.bridge.BridgeEventType;
@@ -28,8 +30,7 @@ import studio.webui.api.LibraryController;
 import studio.webui.service.*;
 import studio.webui.service.mock.MockStoryTellerService;
 
-import java.awt.*;
-import java.net.URI;
+import java.io.IOException;
 import java.util.Set;
 
 public class MainVerticle extends AbstractVerticle {
@@ -76,6 +77,9 @@ public class MainVerticle extends AbstractVerticle {
 
     static final int LISTEN_PORT = 8080;
 
+    /** Where the page is. By this name, because it is the origin the CORS filter below accepts. */
+    static final String ADDRESS = "http://localhost:" + LISTEN_PORT;
+
     private final Logger LOGGER = LoggerFactory.getLogger(MainVerticle.class);
 
     private DatabaseMetadataService databaseMetadataService;
@@ -83,8 +87,20 @@ public class MainVerticle extends AbstractVerticle {
     private EvergreenService evergreenService;
     private IStoryTellerService storyTellerService;
 
+    /** What to do when the person asks to quit. */
+    private final Runnable quit;
+
+    public MainVerticle() {
+        // From a thread of its own: exiting waits for the shutdown hooks, and those may need this one
+        this(() -> new Thread(() -> System.exit(0), "quit").start());
+    }
+
+    MainVerticle(Runnable quit) {
+        this.quit = quit;
+    }
+
     @Override
-    public void start() {
+    public void start(Promise<Void> started) {
 
         // Service that manages pack metadata
         databaseMetadataService = new DatabaseMetadataService(false);
@@ -152,19 +168,22 @@ public class MainVerticle extends AbstractVerticle {
         });
 
         // Start HTTP server
-        vertx.createHttpServer().requestHandler(router).listen(LISTEN_PORT, listenHost());
-        // Automatically open URL in browser, unless instructed otherwise
-        String openBrowser = System.getProperty("studio.open", "true");
-        if (Boolean.valueOf(openBrowser)) {
-            LOGGER.info("Opening URL in default browser...");
-            if (Desktop.isDesktopSupported()) {
+        vertx.createHttpServer().requestHandler(router).listen(LISTEN_PORT, listenHost(), listening -> {
+            if (listening.failed()) {
+                started.fail(listening.cause());
+                return;
+            }
+            // Automatically open URL in browser, unless instructed otherwise
+            if (Boolean.parseBoolean(System.getProperty("studio.open", "true"))) {
+                LOGGER.info("Opening URL in default browser...");
                 try {
-                    Desktop.getDesktop().browse(new URI("http://localhost:8080"));
-                } catch (Exception e) {
-                    LOGGER.error("Failed to open URL in default browser", e);
+                    Browser.open(ADDRESS);
+                } catch (IOException | RuntimeException e) {
+                    LOGGER.error("Failed to open URL in default browser. The application is there: " + ADDRESS, e);
                 }
             }
-        }
+            started.complete();
+        });
     }
 
     private SockJSHandler eventBusHandler() {
@@ -204,6 +223,18 @@ public class MainVerticle extends AbstractVerticle {
 
         // Library services
         router.mountSubRouter("/library", LibraryController.apiRouter(vertx, libraryService));
+
+        // Quit. A page from elsewhere cannot do it: the CORS filter refuses its origin.
+        router.post("/quit").handler(ctx -> {
+            if (storyTellerService.isTransferring()) {
+                ctx.fail(409, new OperationFailure(OperationFailure.Code.BUSY, "A transfer is under way"));
+                return;
+            }
+            LOGGER.info("Quitting, as requested from the page");
+            ctx.response()
+                    .putHeader("content-type", "application/json")
+                    .end(Json.encode(new JsonObject().put("success", true)), sent -> quit.run());
+        });
 
         // Evergreen services
         router.mountSubRouter("/evergreen", EvergreenController.apiRouter(vertx, evergreenService));

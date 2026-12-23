@@ -5,7 +5,8 @@
     "buttons": {
       "library": "Pack library",
       "editor": "Pack editor",
-      "settings": "Settings"
+      "settings": "Settings",
+      "quit": "Quit STUdio"
     }
   },
 
@@ -156,6 +157,7 @@
   },
 
   "toasts": {
+    "quittingFailed": "STUdio could not stop.",
     "channel": {
       "lost": "Lost connection to transfer monitoring. A transfer in progress is not affected. Reconnecting...",
       "restored": "Connection to transfer monitoring restored."
@@ -259,7 +261,7 @@
         }
       },
       "loadingFailed": "Failed to load current version.",
-      "fetchingFailed": "No internet connection: cannot check for a new version. STUdio works normally."
+      "fetchingFailed": "Cannot check for a new version (no internet connection?). STUdio works normally."
     },
     "reportIssue": "Report this issue"
   },
@@ -338,6 +340,14 @@
         "cancel": "Cancel"
       }
     },
+    "quit": {
+      "title": "Quit STUdio?",
+      "content": "If you changed a story in the editor, save it first: otherwise your changes will be lost.",
+      "quit": "Quit",
+      "cancel": "Cancel",
+      "done": "STUdio is stopped.",
+      "closeTab": "You can close this tab. To come back, start STUdio again."
+    },
     "settings": {
       "title": "Settings",
       "announceOptOut": "Opt out of announces: ",
@@ -365,6 +375,7 @@
     "AUDIO_UNREADABLE": "The sound of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that sound with an MP3, OGG or WAV file, save, then try again.",
     "COMPUTER_DISK_FULL": "The disk of the computer is full. Free some space, then try again.",
     "PERMISSION_DENIED": "The computer denied access to \"{{detail}}\". Check that this file or folder belongs to you and is not open in another program.",
+    "BUSY": "A transfer is in progress. Wait until it is done to quit STUdio, without unplugging the Lunii.",
     "SERVER_UNREACHABLE": "STUdio no longer responds: it was probably closed. Start it again, then reload this page.",
     "UNKNOWN": "Try again. If the error comes back, restart STUdio. If it persists, report it: the technical details will be attached."
   }

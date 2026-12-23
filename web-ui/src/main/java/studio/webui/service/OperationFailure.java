@@ -43,6 +43,8 @@ public class OperationFailure extends RuntimeException {
         AUDIO_UNREADABLE,
         COMPUTER_DISK_FULL,
         PERMISSION_DENIED,
+        // The application
+        BUSY,
         // Anything else
         UNKNOWN
     }
