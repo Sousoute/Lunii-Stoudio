@@ -1,17 +1,21 @@
-### STUdio 1.0
+### Lunii Stoudio 1.1
 
-- **Linux : un seul fichier à double-cliquer**, l'AppImage. Pour l'arrêter, utilisez le bouton « Quitter » en haut à droite.
-- La bibliothèque s'affiche beaucoup plus vite.
-- Après un transfert interrompu, STUdio propose de nettoyer la Lunii et de recommencer.
-- Les images de toutes tailles sont acceptées, et les erreurs disent quoi faire.
+STUdio s'appelle désormais Lunii Stoudio.
+
+- **Sous Linux, l'application a sa propre fenêtre** : plus besoin de navigateur. Pour quitter, fermez-la.
+- **Toutes les histoires se modifient**, y compris celles copiées depuis la Lunii.
+- **Les histoires abîmées s'ouvrent aussi** : le panneau « À réparer » montre ce qui manque.
+- Une histoire incomplète n'est plus envoyée sur la Lunii sans avertissement.
 
 Avant votre premier transfert avec cette version, copiez le contenu de votre Lunii sur l'ordinateur.
 
 -----
 
-- **Linux: a single file to double-click**, the AppImage. To stop it, use the "Quit" button at the top right.
-- The library shows up much faster.
-- After an interrupted transfer, STUdio offers to clean up the Lunii and start again.
-- Images of any size are accepted, and errors say what to do.
+STUdio is now named Lunii Stoudio.
+
+- **On Linux, the application has its own window**: no browser needed. To quit, close it.
+- **Every story can be edited**, including those copied from the Lunii.
+- **Damaged stories open too**: the "To repair" panel shows what is missing.
+- An incomplete story is no longer sent to the Lunii without a warning.
 
 Before your first transfer with this version, copy the content of your Lunii to your computer.
