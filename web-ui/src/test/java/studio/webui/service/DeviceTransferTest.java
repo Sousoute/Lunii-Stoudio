@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
@@ -144,7 +145,8 @@ class DeviceTransferTest {
         JsonObject outcome = outcomeOf(service.addPack(PACK, pack.toFile(), false).join());
 
         assertFalse(outcome.getBoolean("success"));
-        assertEquals("UNKNOWN", outcome.getString("code"));
+        // Writing to a file that is a folder: Windows calls it a denied access, Linux nothing in particular
+        assertTrue(Set.of("UNKNOWN", "PERMISSION_DENIED").contains(outcome.getString("code")), outcome.encode());
         assertFalse(outcome.getString("message").isEmpty());
         assertFalse(Files.exists(partition.resolve(".content").resolve(FOLDER)));
     }
