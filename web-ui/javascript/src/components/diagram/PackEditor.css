@@ -971,6 +971,59 @@
     padding-left: 0;
 }
 
+.pack-diagram-widget .content .repair-widget {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 300px;
+    max-height: calc(100% - 20px);
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border-left: 5px solid #d9534f;
+    border-radius: 3px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+    text-align: left;
+}
+
+.pack-diagram-widget .content .repair-widget button {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    background: none;
+    border: none;
+    color: #333;
+    font-size: 14px;
+    text-align: left;
+}
+
+.pack-diagram-widget .content .repair-widget button:hover,
+.pack-diagram-widget .content .repair-widget button:focus {
+    background: #f3e3e2;
+}
+
+.pack-diagram-widget .content .repair-widget .repair-title {
+    flex-shrink: 0;
+    font-weight: bold;
+}
+
+.pack-diagram-widget .content .repair-widget ul {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+    overflow-y: auto;
+}
+
+.pack-diagram-widget .content .repair-widget li {
+    border-top: 1px solid #ddd;
+}
+
+.pack-diagram-widget .content .repair-widget li strong,
+.pack-diagram-widget .content .repair-widget li span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
 .pack-diagram-widget .content .tray {
     min-width: 200px;
     background: rgb(20, 20, 20);

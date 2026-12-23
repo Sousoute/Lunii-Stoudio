@@ -25,11 +25,13 @@ import FixedZoomCanvasAction from "./actions/FixedZoomCanvasAction";
 import IssueReportToast from "../IssueReportToast";
 import Modal from "../Modal";
 import {generateFilename} from "../../utils/packs";
+import {markSaved} from "../../utils/unsaved";
 import {writeToArchive} from "../../utils/writer";
 import {
     actionLoadPackInEditor,
     actionUploadToLibrary,
-    setEditorDiagram
+    setEditorDiagram,
+    setEditorFilename
 } from "../../actions";
 
 import './PackEditor.css';
@@ -93,11 +95,24 @@ class PackEditor extends React.Component {
         }
     }
 
+    /** A story starts somewhere: without that, it has no identifier and cannot be saved. */
+    hasEntryPoint = () => {
+        const { t } = this.props;
+        if (this.state.engine.getModel().getEntryPoint()) {
+            return true;
+        }
+        toast.error(t('toasts.editor.noEntryPoint'), { autoClose: false });
+        return false;
+    };
+
     savePackToLibrary = () => {
+        if (!this.hasEntryPoint()) {
+            return;
+        }
         // Pack path is either stored (when open from library) or generated
         let path = this.props.editor.filename || generateFilename(this.state.engine.getModel());
         // Confirmation dialog if pack already in library
-        if (this.props.library.packs.filter(pack => pack.path === path).length > 0) {
+        if (this.props.library.packs.some(group => group.packs.some(pack => pack.path === path))) {
             this.showSaveConfirmDialog();
         } else {
             this.doSavePackToLibrary();
@@ -106,23 +121,30 @@ class PackEditor extends React.Component {
 
     doSavePackToLibrary = () => {
         const { t } = this.props;
+        const model = this.state.engine.getModel();
         // Pack path is either stored (when open from library) or generated
-        let uuid = this.state.engine.getModel().getEntryPoint().getUuid();
-        let path = this.props.editor.filename || generateFilename(this.state.engine.getModel());
+        let uuid = model.getEntryPoint().getUuid();
+        let path = this.props.editor.filename || generateFilename(model);
+        // Always hide confirmation dialog
+        this.dismissSaveConfirmDialog();
         // Show toast
         let toastId = toast(t('toasts.editor.saving'), { autoClose: false });
-        writeToArchive(this.state.engine.getModel())
-            .then(blob => {
-                this.props.uploadPackToLibrary(uuid, path, blob)
-                    .then(() => toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.saved'), autoClose: 5000}));
+        writeToArchive(model)
+            .then(blob => this.props.uploadPackToLibrary(uuid, path, blob))
+            .then(saved => {
+                if (saved) {
+                    markSaved(model);
+                    // The next time, it is the same story
+                    this.props.setEditorFilename(path);
+                    toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.saved'), autoClose: 5000});
+                } else {
+                    // The reason has been given by the upload
+                    toast.dismiss(toastId);
+                }
             })
             .catch(e => {
                 console.error('failed to save story pack to library', e);
                 toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.savingFailed')}</>} error={e} />, autoClose: false });
-            })
-            .finally(() => {
-                // Always hide confirmation dialog
-                this.dismissSaveConfirmDialog();
             });
     };
 
@@ -134,6 +156,9 @@ class PackEditor extends React.Component {
 
     exportPack = () => {
         const { t } = this.props;
+        if (!this.hasEntryPoint()) {
+            return;
+        }
         let toastId = toast(t('toasts.editor.exporting'), { autoClose: false });
         writeToArchive(this.state.engine.getModel())
             .then(blob => {
@@ -157,9 +182,13 @@ class PackEditor extends React.Component {
     packImportFileSelected = (event) => {
         const { t } = this.props;
         let file = event.target.files[0];
-        console.log('Selected import file name = ' + file.name);
-        console.log(file.type);
-        if (['application/zip', 'application/x-zip-compressed'].indexOf(file.type) === -1) {
+        // The same file may be chosen again
+        event.target.value = '';
+        if (!file) {
+            return;
+        }
+        // Its type depends on what is installed on the computer: its name is enough
+        if (!/\.zip$/i.test(file.name)) {
             toast.error(t('toasts.editor.loadingWrongType'));
             return;
         }
@@ -216,6 +245,7 @@ const mapStateToProps = (state, ownProps) => ({
 
 const mapDispatchToProps = (dispatch, ownProps) => ({
     setEditorDiagram: (diagram) => dispatch(setEditorDiagram(diagram)),
+    setEditorFilename: (filename) => dispatch(setEditorFilename(filename)),
     loadPackInEditor: (packData, filename) => dispatch(actionLoadPackInEditor(packData, filename, ownProps.t)),
     uploadPackToLibrary: (uuid, path, packData) => dispatch(actionUploadToLibrary(uuid, path, packData, ownProps.t))
 });

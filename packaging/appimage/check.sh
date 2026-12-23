@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# Starts an AppImage the way a person would, and checks that it answers, in the expected version,
-# then that it stops when asked to.
+# Starts an AppImage the way a person would, and checks that it shows its page in its window, in the
+# expected version, then that everything stops when asked to.
 #
-#   packaging/appimage/check.sh STUdio-1.0-x86_64.AppImage 1.0
+#   packaging/appimage/check.sh Lunii-Stoudio-1.0-x86_64.AppImage 1.0
 
 set -euo pipefail
 
@@ -12,8 +12,15 @@ VERSION="$2"
 SITE=http://localhost:8080
 export HOME="$(mktemp -d)"
 
+# A screen for the window, where there is none
+SCREEN=()
+if [ -z "${DISPLAY:-}" ]; then
+    command -v xvfb-run > /dev/null || { echo "'xvfb-run' is missing: apt-get install xvfb" >&2; exit 1; }
+    SCREEN=(xvfb-run --auto-servernum)
+fi
+
 # Extracted rather than mounted, since build machines and containers often lack FUSE
-APPIMAGE_EXTRACT_AND_RUN=1 JAVA_TOOL_OPTIONS=-Dstudio.open=false "$APPIMAGE" > "$HOME/output.log" 2>&1 &
+APPIMAGE_EXTRACT_AND_RUN=1 "${SCREEN[@]}" "$APPIMAGE" > "$HOME/output.log" 2>&1 &
 PID=$!
 
 fail() {
@@ -33,8 +40,17 @@ for _ in $(seq 60); do
 done
 [ -n "$INFOS" ] || fail "It does not answer"
 echo "$INFOS" | grep --quiet --fixed-strings "\"version\":\"$VERSION\"" || fail "Not version $VERSION: $INFOS"
-curl --silent --fail "$SITE/" | grep --quiet "<title>STUdio" || fail "The page is missing"
+PAGE="$(curl --silent --fail "$SITE/" || true)"
+echo "$PAGE" | grep --quiet "<title>Lunii Stoudio" || fail "The page is missing"
+# It must work without the Internet
+echo "$PAGE" | grep --quiet --extended-regexp '(src|href)="?https?:' && fail "The page needs another site: $PAGE"
 curl --silent --fail "$SITE/api/library/packs" > /dev/null || fail "The library cannot be read"
+
+for _ in $(seq 30); do
+    grep --quiet "The page is shown in its window" "$HOME/output.log" && break
+    sleep 1
+done
+grep --quiet "The page is shown in its window" "$HOME/output.log" || fail "Nothing in the window"
 
 curl --silent --fail --request POST "$SITE/api/quit" > /dev/null || fail "It refuses to quit"
 for _ in $(seq 20); do

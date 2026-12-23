@@ -16,6 +16,7 @@ import org.apache.commons.io.FileUtils;
 import studio.core.v1.model.StoryPack;
 import studio.core.v1.model.metadata.StoryPackMetadata;
 import studio.core.v1.reader.archive.ArchiveStoryPackReader;
+import studio.core.v1.reader.archive.IncompleteStoryException;
 import studio.core.v1.reader.binary.BinaryStoryPackReader;
 import studio.core.v1.reader.fs.FsStoryPackReader;
 import studio.core.v1.utils.PackAssetsCompression;
@@ -37,6 +38,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
@@ -252,6 +254,72 @@ public class LibraryService {
     }
 
     /**
+     * A pack of the library, in whatever format, as an archive for the editor.
+     *
+     * <p>Nothing is added to the library: that is for the editor to do, when the story is saved.
+     *
+     * @return a temporary file, which the caller deletes
+     */
+    public Path editableArchive(String packPath) {
+        Path source = requireLibraryEntry(packPath);
+        if (!Files.exists(source)) {
+            throw new OperationFailure(Code.PACK_FILE_MISSING, "No such pack in the library: " + packPath);
+        }
+        Path archive = null;
+        try {
+            archive = createTempFile("edit", ".zip");
+            EditableArchive.write(source, archive);
+            return archive;
+        } catch (Exception e) {
+            boolean diskFull = isDiskFull();
+            if (archive != null) {
+                FileUtils.deleteQuietly(archive.toFile());
+            }
+            throw new OperationFailure(diskFull ? Code.COMPUTER_DISK_FULL : Code.PACK_UNREADABLE,
+                    "Failed to open pack " + packPath, e);
+        }
+    }
+
+    /** What was received, before it is added to the library. */
+    public enum Received { PACK, DAMAGED_PACK, NOT_A_PACK }
+
+    /**
+     * Whether a file is a pack the library would show, under the name it is to have there: any other
+     * would be in the folder, but not in the list, without a word.
+     *
+     * <p>An archive whose download was cut short is replaced with what can be read from it, as long as
+     * that is still a story: it can then be repaired in the editor.
+     */
+    public Received examine(Path file, String name) {
+        if (readPackFile(file, name).isPresent()) {
+            return Received.PACK;
+        }
+        if (!name.endsWith(".zip")) {
+            return Received.NOT_A_PACK;
+        }
+        Path readable = null;
+        try {
+            readable = createTempFile("received", ".zip");
+            EditableArchive.copyWhatIsReadable(file, readable);
+            if (!readPackFile(readable, name).isPresent()) {
+                return Received.NOT_A_PACK;
+            }
+            Files.copy(readable, file, StandardCopyOption.REPLACE_EXISTING);
+            return Received.DAMAGED_PACK;
+        } catch (IOException e) {
+            LOGGER.error("Nothing can be read from " + name, e);
+            if (isDiskFull()) {
+                throw new OperationFailure(Code.COMPUTER_DISK_FULL, "Failed to add pack to local library", e);
+            }
+            return Received.NOT_A_PACK;
+        } finally {
+            if (readable != null) {
+                FileUtils.deleteQuietly(readable.toFile());
+            }
+        }
+    }
+
+    /**
      * The one conversion path, shared by the six conversions the library offers.
      *
      * <p>Each of those was written out in full, and the six copies had drifted: one logged "Pack to
@@ -321,6 +389,8 @@ public class LibraryService {
         }
         try {
             return reader.read(source);
+        } catch (IncompleteStoryException e) {
+            throw new OperationFailure(Code.STORY_INCOMPLETE, "Incomplete pack " + packPath, e.getNodeName(), e);
         } catch (Exception e) {
             throw new OperationFailure(Code.PACK_UNREADABLE, "Failed to read pack " + packPath, e);
         }
@@ -761,9 +831,14 @@ public class LibraryService {
     }
 
     private Optional<LibraryPack> readPackFile(Path path) {
+        return readPackFile(path, path.toString());
+    }
+
+    /** @param name what tells its format, which is not the name of the file when it was just received */
+    private Optional<LibraryPack> readPackFile(Path path, String name) {
         LOGGER.debug("Reading pack file: " + path.toString());
         // Handle all file formats
-        if (path.toString().endsWith(".zip")) {
+        if (name.endsWith(".zip")) {
             try {
                 LOGGER.debug("Reading archive pack metadata.");
                 ArchiveStoryPackReader packReader = new ArchiveStoryPackReader();
@@ -777,7 +852,7 @@ public class LibraryService {
                 LOGGER.error("Failed to read archive-format pack " + path.toString() + " from local library", e);
                 return Optional.empty();
             }
-        } else if (path.toString().endsWith(".pack")) {
+        } else if (name.endsWith(".pack")) {
             try (FileInputStream fis = new FileInputStream(path.toFile())) {
                 LOGGER.debug("Reading raw pack metadata.");
                 BinaryStoryPackReader packReader = new BinaryStoryPackReader();

@@ -3,15 +3,27 @@
 
 HERE="$(dirname "$(readlink -f "$0")")"
 
-# STUdio writes its log and the files it receives in the current directory, which is anything when
+# Lunii Stoudio writes its log and the files it receives in the current directory, which is anything when
 # it is started from an icon.
 mkdir -p "$HOME/.studio"
 cd "$HOME/.studio" || exit 1
 
-# Without a UTF-8 locale, Java cannot open files whose name has accents
-case "${LC_ALL:-${LC_CTYPE:-$LANG}}" in
-    *[Uu][Tt][Ff]8* | *[Uu][Tt][Ff]-8*) ;;
-    *) export LC_ALL=C.UTF-8 ;;
-esac
+# Without a UTF-8 locale, Java cannot open files whose name has accents. The one that is set may not be
+# installed, which gives the same result: what counts is what the system answers.
+if [ "$(locale charmap 2> /dev/null)" != UTF-8 ]; then
+    case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in
+        fr*) set -- --lang=fr "$@" ;;
+    esac
+    export LC_ALL=C.UTF-8
+fi
 
-JAVA="$HERE/usr/lib/java/bin/java" exec "$HERE/usr/lib/studio/studio-linux.sh"
+# The window isolates its page by means of user namespaces, which some systems keep for themselves
+# (Ubuntu 24.04, containers), and refuses to start without them unless told to do without. What it
+# shows is Lunii Stoudio's own page, from this computer.
+if [ "$(id -u)" = 0 ] || ! unshare --user --map-root-user true 2> /dev/null; then
+    set -- --no-sandbox "$@"
+fi
+
+export JAVA="$HERE/usr/lib/java/bin/java"
+export STUDIO_SERVER="$HERE/usr/lib/studio/studio-linux.sh"
+exec "$HERE/usr/lib/window/studio-window" "$@"

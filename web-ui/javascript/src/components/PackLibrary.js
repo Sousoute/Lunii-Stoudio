@@ -14,8 +14,7 @@ import {
     actionRemoveFromDevice,
     actionReorderOnDevice,
     actionAddToLibrary,
-    actionDownloadFromLibrary,
-    actionLoadPackInEditor,
+    actionEditLibraryPack,
     actionConvertInLibrary,
     actionRemoveFromLibrary,
     actionUploadToLibrary,
@@ -314,8 +313,9 @@ class PackLibrary extends React.Component {
 
     packAddFileSelected = (event) => {
         let file = event.target.files[0];
-        console.log('Selected file name = ' + file.name);
         this.addPackToLibrary(file);
+        // The same file may be chosen again, once repaired for instance
+        event.target.value = '';
     };
 
     addPackToLibrary = (file) => {
@@ -323,8 +323,8 @@ class PackLibrary extends React.Component {
         if (!file) {
             return;
         }
-        console.log(file.type);
-        if (['application/zip', 'application/x-zip-compressed'].indexOf(file.type) === -1 && !file.name.endsWith('.pack')) {
+        // Its type depends on what is installed on the computer: its name is enough
+        if (!/\.(zip|pack)$/i.test(file.name)) {
             toast.error(t('toasts.library.packFileWrongType'));
             return;
         }
@@ -350,12 +350,7 @@ class PackLibrary extends React.Component {
 
     onEditLibraryPack = (pack) => {
         return () => {
-            // First, download pack file from library
-            this.props.downloadPackFromLibrary(pack.uuid, pack.path)
-                .then(packFile => {
-                    // Next, load pack into editor
-                    this.props.loadPackInEditor(packFile, pack.path);
-                });
+            this.props.editLibraryPack(pack);
         }
     };
 
@@ -446,9 +441,19 @@ class PackLibrary extends React.Component {
                 {this.state.confirmConversionDialog.show &&
                 <Modal id="ask-confirm-conversion"
                        title={t('dialogs.library.askConfirmConversion.title')}
-                       content={<div dangerouslySetInnerHTML={{__html: t(this.state.confirmConversionDialog.data.verdict === 'MISMATCH'
-                           ? 'dialogs.library.askConfirmConversion.contentMismatch'
-                           : 'dialogs.library.askConfirmConversion.content')}} ></div>}
+                       content={<>
+                           <p>{t(this.state.confirmConversionDialog.data.verdict === 'MISMATCH'
+                               ? 'dialogs.library.askConfirmConversion.contentMismatch'
+                               : 'dialogs.library.askConfirmConversion.content')}</p>
+                           {/* Which is which: an edited story and the one it comes from look alike */}
+                           <ol className="pack-versions">
+                               {[['convertDetails', this.state.confirmConversionDialog.data.pack], ['transferDetails', this.state.confirmConversionDialog.data.cached]].map(([details, pack]) =>
+                                   <li key={details}><strong>{pack.title || pack.uuid}</strong>, {t('dialogs.library.askConfirmConversion.' + details, {
+                                       path: pack.path,
+                                       date: new Date(pack.timestamp).toLocaleString()
+                                   })}</li>)}
+                           </ol>
+                       </>}
                        buttons={[
                            { label: t('dialogs.library.askConfirmConversion.cancel'), onClick: this.dismissConfirmConversionDialog('cancel')},
                            { label: t('dialogs.library.askConfirmConversion.transfer'), onClick: this.dismissConfirmConversionDialog('transfer')},
@@ -617,13 +622,13 @@ class PackLibrary extends React.Component {
                                                 </div>
                                                 <div className="pack-version"><span>{`v${p.version}`}</span></div>
                                                 <div className="pack-actions">
+                                                    <button className="pack-action" onClick={this.onEditLibraryPack(p)}>
+                                                        <span className="glyphicon glyphicon-edit" title={t('library.local.editPack')} />
+                                                    </button>
                                                     {p.format !== 'archive' && <button className="pack-action" onClick={this.onConvertLibraryPack(p, 'archive')}>
                                                         <span role="img" aria-label="to archive" title={t('library.local.convertPackToArchive')}>&#10132;&#x1f5dc;</span>
                                                     </button>}
                                                     {p.format === 'archive' && <>
-                                                        <button className="pack-action" onClick={this.onEditLibraryPack(p)}>
-                                                            <span className="glyphicon glyphicon-edit" title={t('library.local.editPack')} />
-                                                        </button>
                                                         <button className="pack-action" onClick={this.onConvertLibraryPack(p, 'raw')}>
                                                             <span role="img" aria-label="to raw" title={t('library.local.convertPackToRaw')}>&#10132;&#x1f4e6;</span>
                                                         </button>
@@ -661,8 +666,7 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     removeFromDevice: (uuid) => dispatch(actionRemoveFromDevice(uuid, ownProps.t)),
     reorderOnDevice: (uuids) => dispatch(actionReorderOnDevice(uuids, ownProps.t)),
     addToLibrary: (uuid, driver, context) => dispatch(actionAddToLibrary(uuid, driver, context, ownProps.t)),
-    downloadPackFromLibrary: (uuid, path) => dispatch(actionDownloadFromLibrary(uuid, path, ownProps.t)),
-    loadPackInEditor: (packData, filename) => dispatch(actionLoadPackInEditor(packData, filename, ownProps.t)),
+    editLibraryPack: (pack) => dispatch(actionEditLibraryPack(pack, ownProps.t)),
     convertPackInLibrary: (uuid, path, format, allowEnriched, context) => dispatch(actionConvertInLibrary(uuid, path, format, allowEnriched, context, ownProps.t)),
     removeFromLibrary: (path) => dispatch(actionRemoveFromLibrary(path, ownProps.t)),
     uploadPackToLibrary: (path, packData) => dispatch(actionUploadToLibrary(null, path, packData, ownProps.t)),

@@ -1,7 +1,7 @@
-À propos de ce fork
-===================
+Lunii Stoudio
+=============
 
-STUdio permet de créer des histoires et de les transférer de et vers la Fabrique à Histoires Lunii.
+Lunii Stoudio permet de créer des histoires, de modifier celles que vous avez, et de les transférer de et vers la Fabrique à Histoires Lunii.
 
 Ce dépôt réunit le travail de trois sources :
 
@@ -15,24 +15,46 @@ Ce dépôt réunit le travail de trois sources :
 
 Un seul fichier, rien à installer, pas même Java.
 
-1. **Téléchargez** `STUdio-…-x86_64.AppImage` dans la [dernière version publiée](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
+1. **Téléchargez** `Lunii-Stoudio-…-x86_64.AppImage` dans la [dernière version publiée](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
 2. **Autorisez son exécution** : clic droit, *Propriétés*, *Exécutable comme un programme* (ou
-   `chmod +x STUdio-*.AppImage`).
-3. **Double-cliquez** dessus. La page s'ouvre dans votre navigateur.
+   `chmod +x Lunii-Stoudio-*.AppImage`).
+3. **Double-cliquez** dessus. L'application s'ouvre dans sa propre fenêtre.
 
-STUdio continue de tourner quand vous fermez la page : relancez l'AppImage pour la retrouver, et
-utilisez le bouton « Quitter », en haut à droite, pour l'arrêter. Vos histoires restent dans le dossier
-`.studio` de votre dossier personnel, le même que celui des versions précédentes. Le journal,
-`studio-latest.log`, y est aussi.
+Pour quitter, fermez la fenêtre. Si une histoire n'est pas enregistrée, l'application vous le demande ;
+si un transfert est en cours, elle le termine d'abord. (La version 1.0 s'appelait STUdio et s'ouvrait dans
+le navigateur.)
+
+Vos histoires restent dans le dossier `.studio` de votre dossier personnel, le même que celui des versions
+précédentes. Le journal, `studio-latest.log`, y est aussi.
 
 Si votre système répond que FUSE est absent, installez le paquet `fuse3`, ou lancez
-`./STUdio-…-x86_64.AppImage --appimage-extract-and-run`.
+`./Lunii-Stoudio-…-x86_64.AppImage --appimage-extract-and-run`.
+
+## Modifier ou réparer une histoire
+
+Le bouton « Modifier » est sur **toutes** les histoires de la bibliothèque, quel que soit leur format, y
+compris celles copiées depuis la Lunii.
+
+Une histoire abîmée s'ouvre aussi. Le panneau **« À réparer »** donne la liste de ce qui ne va pas : une
+histoire annoncée par un menu et absente, un son ou une image qui manque, un choix qui ne mène à rien.
+Cliquez sur une ligne pour aller à l'endroit concerné ; elle disparaît quand c'est réparé.
+
+Une histoire incomplète n'est pas envoyée sur la Lunii tant qu'elle n'est pas réparée et enregistrée : un
+son absent y donnait une scène muette, sans avertissement.
+
+L'application ne peut pas retrouver un son qui n'est plus dans le fichier : c'est à vous de l'ajouter, ou
+de supprimer le choix qui y menait.
+
+À l'enregistrement, une histoire au format archive prend la place de l'ancienne, après confirmation. Pour
+les deux autres formats, l'original est conservé et la version modifiée s'ajoute à côté.
 
 ## Ce que ce dépôt ajoute
 
 - **Une bibliothèque qui s'affiche vite** : 100 histoires en moins d'une seconde, contre une trentaine
   auparavant (mesuré sur une même machine, avec des miniatures de 400 Ko).
-- **Un transfert interrompu se rattrape** : STUdio propose de nettoyer les restes et de recommencer. Il
+- **Une vraie fenêtre sous Linux** : plus besoin de navigateur, ni d'Internet.
+- **Toutes les histoires se modifient**, même abîmées, voir [ci-dessus](#modifier-ou-réparer-une-histoire).
+- **Un transfert interrompu se rattrape** : Lunii Stoudio propose de nettoyer les restes et de recommencer. Il
   ne supprime que le dossier de l'histoire concernée, et jamais celui d'une histoire présente dans
   l'index de l'appareil.
 - **Les images de toutes tailles sont acceptées** : elles sont adaptées à l'écran sans être déformées.
@@ -81,10 +103,10 @@ l'historique des commits.
 
 - Un fichier converti n'est plus envoyé à l'appareil au seul motif qu'il est le plus récent présent.
   Quand la bibliothèque contient à la fois quelque chose que l'appareil sait lire et quelque chose
-  qui pourrait être converti, STUdio demande lequel vous voulez — sauf s'il peut prouver qu'ils
+  qui pourrait être converti, Lunii Stoudio demande lequel vous voulez — sauf s'il peut prouver qu'ils
   correspondent.
 - Les nouvelles conversions enregistrent ce à partir de quoi elles ont été faites. Avant de réutiliser
-  l'une d'elles, STUdio relit la source et le fichier converti et les compare à ce qu'il avait
+  l'une d'elles, Lunii Stoudio relit la source et le fichier converti et les compare à ce qu'il avait
   enregistré : seule une correspondance transfère sans demander. Une différence, ou tout ce qu'il ne
   peut pas établir, fait poser la question.
 - Les conversions faites avant l'existence de ce mécanisme ne portent pas cet enregistrement : elles

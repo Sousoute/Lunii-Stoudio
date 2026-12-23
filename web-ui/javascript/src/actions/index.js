@@ -12,9 +12,11 @@ import IssueReportToast from "../components/IssueReportToast";
 import PackDiagramModel from "../components/diagram/models/PackDiagramModel";
 import {fetchDeviceInfos, fetchDevicePacks, addFromLibrary, removeFromDevice, reorderPacks, addToLibrary} from '../services/device';
 import {SUBSCRIBED} from '../services/eventBusChannel';
-import {fetchLibraryInfos, fetchLibraryPacks, downloadFromLibrary, uploadToLibrary, convertInLibrary, removeFromLibrary} from '../services/library';
+import {fetchLibraryInfos, fetchLibraryPacks, editableFromLibrary, uploadToLibrary, convertInLibrary, removeFromLibrary} from '../services/library';
 import {fetchEvergreenInfos, fetchEvergreenLatestRelease, fetchEvergreenAnnounce} from '../services/evergreen';
-import {generateFilename, sortPacks} from "../utils/packs";
+import {generateFilename, isConversionOutput, sortPacks} from "../utils/packs";
+import {hasUnsavedChanges, markOpened} from "../utils/unsaved";
+import {verifyDiagram} from "../utils/verify";
 import {failure, LEFTOVERS} from "../utils/failures";
 import {readFromArchive} from "../utils/reader";
 import {simplifiedSample} from "../utils/sample";
@@ -371,63 +373,69 @@ export const actionRefreshLibrary = (t) => {
     }
 };
 
-export const actionDownloadFromLibrary = (uuid, path, t) => {
-    return dispatch => {
-        let toastId = toast(t('toasts.library.downloading'), { autoClose: false });
-        return downloadFromLibrary(uuid, path)
-            .then(async resp => {
-                const reader = resp.body.getReader();
-                const contentLength = +resp.headers.get('Content-Length');
-                // Read chunks and monitor progress
-                let receivedLength = 0;
-                let chunks = [];
-                while (true) {
-                    const {done, value} = await reader.read();
-                    if (done) {
-                        break;
-                    }
-                    chunks.push(value);
-                    receivedLength += value.length;
-                    let progress = (receivedLength / contentLength);
-                    console.log(`Received ${receivedLength} of ${contentLength}: ${progress}`);
-                    toast.update(toastId, {progress: progress, autoClose: false});
-                }
-                let blob = new Blob(chunks);
-                toast.update(toastId, {
-                    progress: null,
-                    type: toast.TYPE.SUCCESS,
-                    render: t('toasts.library.downloaded'),
-                    autoClose: 5000
-                });
-                return blob;
-            })
-            .catch(e => {
-                console.error('failed to download pack from library', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.downloadingFailed')}</>} error={e} />, autoClose: false });
-            });
+/** Opening a story takes the place of the one in the editor. */
+const mayReplaceStory = (getState, t) =>
+    !hasUnsavedChanges(getState().editor.diagram) || window.confirm(t('dialogs.editor.discard'));
+
+/** `fetchArchive` resolves to the archive. The story is opened even if it is damaged: it is where it can be repaired. */
+const openInEditor = (dispatch, fetchArchive, filenameOf, defaults, t) => {
+    let toastId = toast(t('toasts.editor.loading'), { autoClose: false });
+    return fetchArchive()
+        .then(archive => readFromArchive(archive, {
+            ...defaults,
+            title: defaults.title || t('editor.unnamed.title'),
+            stage: number => t('editor.unnamed.stage', { number }),
+            action: number => t('editor.unnamed.action', { number })
+        }))
+        .then(({ model, damaged }) => {
+            const errors = damaged ? verifyDiagram(model, t) : {};
+            // Set loaded model in editor
+            dispatch(setEditorDiagram(model, filenameOf(model)));
+            dispatch(setDiagramErrors(errors));
+            // Show editor
+            dispatch(showEditor());
+            if (Object.keys(errors).length > 0) {
+                toast.update(toastId, { type: toast.TYPE.WARNING, render: t('toasts.editor.loadedDamaged'), autoClose: 10000 });
+            } else {
+                toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.loaded'), autoClose: 5000 });
+            }
+        })
+        .catch(e => {
+            console.error('failed to load story pack', e);
+            toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.loadingFailed')}</>} error={e} />, autoClose: false });
+        });
+};
+
+/** An archive chosen on the computer */
+export const actionLoadPackInEditor = (packData, filename, t) => {
+    return (dispatch, getState) => {
+        if (mayReplaceStory(getState, t)) {
+            return openInEditor(dispatch, () => Promise.resolve(packData), () => filename, {}, t);
+        }
     }
 };
 
-export const actionLoadPackInEditor = (packData, filename, t) => {
-    return dispatch => {
-        let toastId = toast(t('toasts.editor.loading'), { autoClose: false });
-        readFromArchive(packData)
-            .then(loadedModel => {
-                toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.loaded'), autoClose: 5000});
-                // Set loaded model in editor
-                dispatch(setEditorDiagram(loadedModel, filename));
-                // Show editor
-                dispatch(showEditor());
-            })
-            .catch(e => {
-                console.error('failed to load story pack', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.loadingFailed')}</>} error={e} />, autoClose: false });
-            });
+/**
+ * Any pack of the library. Saved, an archive takes the place it had. Anything else is left as it was,
+ * and the edited story is added next to it, under a name of its own: it must not look like one more
+ * conversion of the original, or the original could be sent to the device in its place.
+ */
+export const actionEditLibraryPack = (pack, t) => {
+    return (dispatch, getState) => {
+        if (mayReplaceStory(getState, t)) {
+            const isSource = pack.format === 'archive' && !isConversionOutput(pack);
+            const thumbnail = /^data:image\/png;/.test(pack.image || '') ? pack.image : null;
+            return openInEditor(dispatch, () => editableFromLibrary(pack.path),
+                model => isSource ? pack.path : generateFilename(model), { title: pack.title, thumbnail }, t);
+        }
     }
 };
 
 export const actionCreatePackInEditor = (t) => {
-    return dispatch => {
+    return (dispatch, getState) => {
+        if (!mayReplaceStory(getState, t)) {
+            return;
+        }
         // Set empty model in editor
         let model = new PackDiagramModel();
         dispatch(setEditorDiagram(model));
@@ -437,7 +445,10 @@ export const actionCreatePackInEditor = (t) => {
 };
 
 export const actionLoadSampleInEditor = (t) => {
-    return dispatch => {
+    return (dispatch, getState) => {
+        if (!mayReplaceStory(getState, t)) {
+            return;
+        }
         // Set sample model in editor
         let model = simplifiedSample();
         dispatch(setEditorDiagram(model, generateFilename(model)));
@@ -446,6 +457,7 @@ export const actionLoadSampleInEditor = (t) => {
     }
 };
 
+/** Resolves to whether the pack is in the library. When it is not, the reason has been shown. */
 export const actionUploadToLibrary = (uuid, path, packData, t) => {
     return dispatch => {
         let toastId = toast(t('toasts.library.uploading'), { autoClose: false });
@@ -461,19 +473,22 @@ export const actionUploadToLibrary = (uuid, path, packData, t) => {
                 if (resp.success) {
                     toast.update(toastId, {
                         progress: null,
-                        type: toast.TYPE.SUCCESS,
-                        render: t('toasts.library.uploaded'),
-                        autoClose: 5000
+                        type: resp.damaged ? toast.TYPE.WARNING : toast.TYPE.SUCCESS,
+                        render: t(resp.damaged ? 'toasts.library.uploadedDamaged' : 'toasts.library.uploaded'),
+                        autoClose: resp.damaged ? false : 5000
                     });
                     // Refresh device metadata and packs list
                     dispatch(actionRefreshLibrary(t));
+                    return true;
                 } else {
                     toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.uploadingFailed')}</>} />, autoClose: false });
+                    return false;
                 }
             })
             .catch(e => {
                 console.error('failed to upload pack to library', e);
                 toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.uploadingFailed')}</>} error={e} />, autoClose: false });
+                return false;
             });
     }
 };
@@ -555,7 +570,7 @@ export const actionLoadEvergreen = (announceOptOut, t) => {
                         }
                     })
                     .catch(e => {
-                        // Most often there is just no internet connection, which STUdio does not need
+                        // Most often there is just no internet connection, which Lunii Stoudio does not need
                         console.error('failed to fetch latest release', e);
                         toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.evergreen.fetchingFailed'), autoClose: 5000 });
                     });
@@ -609,11 +624,14 @@ export const setViewerOptions = (options) => ({
     options
 });
 
-export const setEditorDiagram = (diagram, filename = null) => ({
-    type: 'SET_EDITOR_DIAGRAM',
-    diagram,
-    filename
-});
+export const setEditorDiagram = (diagram, filename = null) => {
+    markOpened(diagram);
+    return {
+        type: 'SET_EDITOR_DIAGRAM',
+        diagram,
+        filename
+    };
+};
 
 export const setEditorFilename = (filename = null) => ({
     type: 'SET_EDITOR_FILENAME',

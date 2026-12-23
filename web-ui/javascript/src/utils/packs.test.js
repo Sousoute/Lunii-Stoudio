@@ -26,7 +26,7 @@
  * rendering stack and this lot does not add one.
  */
 
-const { chooseDropAction, isConversionOutput, applyProvenanceVerdict } = require('./packs');
+const { chooseDropAction, isConversionOutput, applyProvenanceVerdict, generateFilename } = require('./packs');
 
 // The library lists a pack's artefacts most-recent-first; these fixtures keep that order, and carry
 // the file names the backend actually sends.
@@ -284,5 +284,12 @@ describe('applyProvenanceVerdict', () => {
         expect(applyProvenanceVerdict(convert, 'MATCH')).toBe(convert);
         expect(applyProvenanceVerdict(transfer, 'MISMATCH')).toBe(transfer);
         expect(applyProvenanceVerdict(none, 'UNKNOWN')).toBe(none);
+    });
+});
+
+describe('the file name of a story', () => {
+    it('is accepted by every system, whatever the title', () => {
+        const model = { title: 'Où est "Max" ? 1/2 : le\ndébut', version: 2, getEntryPoint: () => ({ getUuid: () => 'uuid' }) };
+        expect(generateFilename(model)).toBe('Où_est__Max____1_2___le_début-uuid-v2.zip');
     });
 });

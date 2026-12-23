@@ -35,6 +35,7 @@ import {
 } from "./actions";
 import {quitApplication} from "./services/application";
 import {generateFilename} from "./utils/packs";
+import {hasUnsavedChanges} from "./utils/unsaved";
 import {
     LOCAL_STORAGE_ANNOUNCE_LAST_SHOWN
 } from "./utils/storage";
@@ -114,7 +115,21 @@ class App extends React.Component {
 
             this.props.dispatchShowLibrary();
         });
+
+        window.addEventListener('beforeunload', this.keepUnsavedChanges);
+        // Present when Lunii Stoudio has a window of its own, see packaging/appimage/window
+        if (window.studioWindow) {
+            window.studioWindow.onCloseRequested(this.askToQuit);
+        }
     }
+
+    /** Reloading or closing the page: the browser, or the window, asks before losing anything. */
+    keepUnsavedChanges = (event) => {
+        if (!this.state.stopped && hasUnsavedChanges(this.props.editor.diagram)) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    };
 
     onChannelStateChange = (state) => {
         const { t } = this.props;
@@ -137,6 +152,7 @@ class App extends React.Component {
     };
 
     componentWillUnmount() {
+        window.removeEventListener('beforeunload', this.keepUnsavedChanges);
         if (this.state.channel) {
             this.state.channel.close();
         }
@@ -188,8 +204,16 @@ class App extends React.Component {
         this.setState({showSettings: false});
     };
 
-    showQuit = () => {
-        this.setState({showQuit: true});
+    askToQuit = () => {
+        if (hasUnsavedChanges(this.props.editor.diagram)) {
+            // Leaving the title of a story opens a dialog: now, rather than under the first click
+            if (document.activeElement) {
+                document.activeElement.blur();
+            }
+            this.setState({showQuit: true});
+        } else {
+            this.quit();
+        }
     };
 
     dismissQuitDialog = () => {
@@ -225,7 +249,7 @@ class App extends React.Component {
             return (
                 <div className="App stopped">
                     <h1>{t('dialogs.quit.done')}</h1>
-                    <p>{t('dialogs.quit.closeTab')}</p>
+                    {!window.studioWindow && <p>{t('dialogs.quit.closeTab')}</p>}
                 </div>
             );
         }
@@ -278,7 +302,7 @@ class App extends React.Component {
                         <div className="controls">
                             <span title={t('header.buttons.library')} className={`btn glyphicon glyphicon-film ${this.state.shown === 'library' && 'active'}`} onClick={this.showLibrary}/>
                             <span title={t('header.buttons.editor')} className={`btn glyphicon glyphicon-edit ${this.state.shown === 'editor' && 'active'}`} onClick={this.showEditor}/>
-                            <span title={t('header.buttons.quit')} className="btn glyphicon glyphicon-off" onClick={this.showQuit}/>
+                            <span title={t('header.buttons.quit')} className="btn glyphicon glyphicon-off" onClick={this.askToQuit}/>
                         </div>
                     </header>
                     {this.state.shown === 'library' && <PackLibrary/>}
@@ -290,6 +314,7 @@ class App extends React.Component {
 }
 
 const mapStateToProps = (state, ownProps) => ({
+    editor: state.editor,
     evergreen: state.evergreen,
     settings: state.settings,
     ui: state.ui,

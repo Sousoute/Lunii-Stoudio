@@ -39,6 +39,7 @@ public class OperationFailure extends RuntimeException {
         PACK_FILE_MISSING,
         PACK_ALREADY_IN_LIBRARY,
         PACK_UNREADABLE,
+        STORY_INCOMPLETE,
         IMAGE_UNREADABLE,
         AUDIO_UNREADABLE,
         COMPUTER_DISK_FULL,

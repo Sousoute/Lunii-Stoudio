@@ -26,6 +26,10 @@ import java.util.zip.ZipOutputStream;
 
 public class ArchiveStoryPackWriter {
 
+    /**
+     * What is missing from a damaged pack, an image or a sound without data or an option that leads
+     * nowhere, is missing from the archive in the same way: named, but not there. The editor shows it.
+     */
     public void write(StoryPack pack, OutputStream outputStream) throws IOException {
 
         // Zip archive contains a json file and separate assets
@@ -88,6 +92,8 @@ public class ArchiveStoryPackWriter {
             writer.name("image");
             if (node.getImage() == null) {
                 writer.nullValue();
+            } else if (node.getImage().getRawData() == null) {
+                writer.value("missing" + extensionFromMimeType(node.getImage().getMimeType()));
             } else {
                 byte[] imageData = node.getImage().getRawData();
                 String extension = extensionFromMimeType(node.getImage().getMimeType());
@@ -98,6 +104,8 @@ public class ArchiveStoryPackWriter {
             writer.name("audio");
             if (node.getAudio() == null) {
                 writer.nullValue();
+            } else if (node.getAudio().getRawData() == null) {
+                writer.value("missing" + extensionFromMimeType(node.getAudio().getMimeType()));
             } else {
                 byte[] audioData = node.getAudio().getRawData();
                 String extension = extensionFromMimeType(node.getAudio().getMimeType());
@@ -156,7 +164,11 @@ public class ArchiveStoryPackWriter {
             writer.name("options");
             writer.beginArray();
             for (StageNode option : node.getOptions()) {
-                writer.value(option.getUuid());
+                if (option == null) {
+                    writer.nullValue();
+                } else {
+                    writer.value(option.getUuid());
+                }
             }
             writer.endArray();
             writer.endObject();

@@ -1,9 +1,9 @@
-About this fork
-===============
+Lunii Stoudio
+=============
 
 [Instructions en français](README_fr.md)
 
-STUdio lets you create story packs and transfer them to and from the Lunii storyteller.
+Lunii Stoudio lets you create story packs, edit the ones you have, and transfer them to and from the Lunii storyteller.
 
 This repository brings together the work of three sources:
 
@@ -17,23 +17,45 @@ This repository brings together the work of three sources:
 
 A single file, with nothing to install, not even Java.
 
-1. **Download** `STUdio-…-x86_64.AppImage` from the [latest release](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
+1. **Download** `Lunii-Stoudio-…-x86_64.AppImage` from the [latest release](https://github.com/Sousoute/Lunii-Stoudio/releases/latest).
 2. **Allow it to run**: right click, *Properties*, *Executable as Program* (or
-   `chmod +x STUdio-*.AppImage`).
-3. **Double-click** it. The page opens in your browser.
+   `chmod +x Lunii-Stoudio-*.AppImage`).
+3. **Double-click** it. The application opens in its own window.
 
-STUdio keeps running when you close the page: start the AppImage again to get it back, and use the
-"Quit" button, at the top right, to stop it. Your story packs stay in the `.studio` folder of your home
-folder, the same one previous versions use. The log, `studio-latest.log`, is there too.
+To quit, close the window. If a story is not saved, the application asks first; if a transfer is under way,
+it is completed before. (Version 1.0 was named STUdio and opened in the browser.)
+
+Your story packs stay in the `.studio` folder of your home folder, the same one previous versions use. The
+log, `studio-latest.log`, is there too.
 
 If your system says that FUSE is missing, install the `fuse3` package, or run
-`./STUdio-…-x86_64.AppImage --appimage-extract-and-run`.
+`./Lunii-Stoudio-…-x86_64.AppImage --appimage-extract-and-run`.
+
+## Editing or repairing a story
+
+The "Edit" button is on **every** story of the library, whatever its format, including those copied from the
+Lunii.
+
+A damaged story opens too. The **"To repair"** panel lists what is wrong: a story that a menu announces and
+that is not there, a missing sound or image, a choice that leads nowhere. Click a line to go to the place it
+is about; it goes away once repaired.
+
+An incomplete story is not sent to the Lunii until it is repaired and saved: a missing sound made for a
+silent scene there, without a warning.
+
+The application cannot bring back a sound that is no longer in the file: it is for you to add one, or to
+remove the choice that led to it.
+
+When saved, a story in the archive format takes the place of the previous one, once confirmed. For the other
+two formats, the original is kept and the edited story is added next to it.
 
 ## What this repository adds
 
 - **A library that shows up quickly**: 100 story packs in less than a second, down from about thirty
   (measured on the same machine, with 400 KB thumbnails).
-- **An interrupted transfer can be recovered from**: STUdio offers to clean up what is left and start
+- **A window of its own on Linux**: no browser needed, and no Internet connection.
+- **Every story can be edited**, even damaged, see [above](#editing-or-repairing-a-story).
+- **An interrupted transfer can be recovered from**: Lunii Stoudio offers to clean up what is left and start
   again. It only removes the folder of the story pack at hand, and never one that belongs to a pack in
   the index of the device.
 - **Images of any size are accepted**: they are fitted to the screen without distortion.
@@ -88,8 +110,8 @@ history.
 
 - A converted file is no longer sent to the device merely because it is the most recent one present.
   When the library holds both something the device can read and something that could be converted
-  into it, STUdio asks which one you mean — unless it can prove they correspond.
-- New conversions record what they were made from. Before reusing one, STUdio re-reads both the
+  into it, Lunii Stoudio asks which one you mean — unless it can prove they correspond.
+- New conversions record what they were made from. Before reusing one, Lunii Stoudio re-reads both the
   source and the converted file and compares them against what it recorded: only a match transfers
   without asking. A difference, or anything it cannot establish, asks.
 - Conversions made before this existed carry no such record, so they are never assumed to match. They

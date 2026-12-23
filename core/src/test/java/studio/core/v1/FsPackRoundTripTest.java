@@ -32,6 +32,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -323,5 +326,49 @@ class FsPackRoundTripTest {
 
         assertTrue(Files.exists(written.resolve(".cleartext")), "library folders are clear; the driver ciphers on transfer");
         assertFalse(Files.exists(written.resolve("bt")), "bt is the driver's, written per device");
+    }
+
+    // ---------------------------------------------------------------- damage
+
+    @Test
+    @DisplayName("damaged, it can still be read for repair, with holes where things are missing")
+    void damagedPackCanBeReadForRepair(@TempDir Path folder) throws Exception {
+        Path pack = write(twoStagePack(false), folder);
+        StoryPack intact = new FsStoryPackReader().read(pack);
+        try (Stream<Path> sounds = Files.walk(pack.resolve("sf")).filter(Files::isRegularFile)) {
+            for (Path sound : sounds.toArray(Path[]::new)) {
+                Files.delete(sound);
+            }
+        }
+        Files.write(pack.resolve("li"), new byte[0]);
+
+        assertThrows(IOException.class, () -> new FsStoryPackReader().read(pack), "as strict as ever otherwise");
+        StoryPack damaged = new FsStoryPackReader().readDamaged(pack);
+
+        assertEquals(intact.getStageNodes().size(), damaged.getStageNodes().size());
+        for (int i = 0; i < damaged.getStageNodes().size(); i++) {
+            assertArrayEquals(intact.getStageNodes().get(i).getImage().getRawData(), damaged.getStageNodes().get(i).getImage().getRawData());
+            assertNull(damaged.getStageNodes().get(i).getAudio().getRawData());
+        }
+        assertNull(damaged.getStageNodes().get(0).getOkTransition().getActionNode().getOptions().get(0));
+    }
+
+    @Test
+    @DisplayName("intact, reading it for repair changes nothing, and neither do missing indexes prevent it")
+    void readForRepair(@TempDir Path folder) throws Exception {
+        Path pack = write(twoStagePack(true), folder);
+        StoryPack read = new FsStoryPackReader().readDamaged(pack);
+        assertArrayEquals(audioB, read.getStageNodes().get(1).getAudio().getRawData());
+        assertEquals(2, read.getStageNodes().size());
+
+        for (String index : new String[]{"ri", "si", "li"}) {
+            Files.delete(pack.resolve(index));
+        }
+        byte[] ni = Files.readAllBytes(pack.resolve("ni"));
+        Files.write(pack.resolve("ni"), Arrays.copyOf(ni, ni.length - 10));
+
+        read = new FsStoryPackReader().readDamaged(pack);
+        assertEquals(1, read.getStageNodes().size(), "the last node is cut");
+        assertNull(read.getStageNodes().get(0).getImage().getRawData());
     }
 }

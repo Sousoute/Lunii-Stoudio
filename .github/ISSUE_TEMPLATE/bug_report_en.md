@@ -44,7 +44,7 @@ Also check **the network tab of your browser's developer tools** and look for HT
  - Browser: [e.g. chrome, safari]
  - Java version: [e.g. JDK 11.0.6]
  - Maven version: [e.g. 3.6.0]
- - STUdio application version: [e.g. 0.1.11]
+ - Lunii Stoudio application version: [e.g. 0.1.11]
 
 **Additional context**
 Add any other context about the problem here.

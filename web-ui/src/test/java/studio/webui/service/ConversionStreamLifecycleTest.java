@@ -95,10 +95,10 @@ class ConversionStreamLifecycleTest {
     @Test
     @DisplayName("a conversion whose writer throws leaves no temporary file, and fails for good")
     void failedWriteReleasesTheTemporary() throws Exception {
-        // A pack the reader accepts and the writer refuses: a scene leads to a menu that does not
-        // exist, so BinaryStoryPackWriter throws after the output stream has been opened — exactly
+        // A pack the reader accepts and the writer refuses: a menu with more options than fit in its
+        // sector, so BinaryStoryPackWriter throws after the output stream has been opened — exactly
         // the window where the close used to be skipped.
-        writePackLeadingNowhere("pack.zip");
+        writePackWithHugeMenu("pack.zip");
 
         assertThrows(RuntimeException.class, () -> service.addConvertedRawPackFile("pack.zip", false));
 
@@ -168,10 +168,11 @@ class ConversionStreamLifecycleTest {
         }
     }
 
-    private void writePackLeadingNowhere(String name) throws Exception {
-        String json = "{\"format\":\"v1\",\"version\":1,\"actionNodes\":[],\"stageNodes\":[{\"uuid\":\"" + PACK_UUID + "\","
+    private void writePackWithHugeMenu(String name) throws Exception {
+        String json = "{\"format\":\"v1\",\"version\":1,\"actionNodes\":[{\"id\":\"menu\",\"options\":["
+                + String.join(",", Collections.nCopies(300, "\"" + PACK_UUID + "\"")) + "]}],\"stageNodes\":[{\"uuid\":\"" + PACK_UUID + "\","
                 + "\"image\":null,\"audio\":null,\"homeTransition\":null,"
-                + "\"okTransition\":{\"actionNode\":\"missing\",\"optionIndex\":0},"
+                + "\"okTransition\":{\"actionNode\":\"menu\",\"optionIndex\":0},"
                 + "\"controlSettings\":{\"wheel\":true,\"ok\":true,\"home\":false,\"pause\":false,\"autoplay\":false}}]}";
         try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(library.resolve(name)))) {
             zip.putNextEntry(new java.util.zip.ZipEntry("story.json"));

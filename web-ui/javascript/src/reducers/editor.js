@@ -13,7 +13,13 @@ const initialState = {
 const editor = (state = initialState, action) => {
     switch (action.type) {
         case 'SET_EDITOR_DIAGRAM':
-            return { ...state, diagram: action.diagram, filename: (action.filename || '') };
+            return {
+                ...state,
+                diagram: action.diagram,
+                filename: (action.filename || ''),
+                // Those of another story mean nothing here
+                errors: action.diagram === state.diagram ? state.errors : initialState.errors
+            };
         case 'SET_EDITOR_FILENAME':
             return { ...state, filename: (action.filename || '') };
         case 'SET_DIAGRAM_ERRORS':

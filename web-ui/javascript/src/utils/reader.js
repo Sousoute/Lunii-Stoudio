@@ -15,338 +15,319 @@ import StoryNodeModel from "../components/diagram/models/StoryNodeModel";
 import PackDiagramModel from "../components/diagram/models/PackDiagramModel";
 
 
-export function readFromArchive(file) {
-    // Read zip archive
-    var zip = new JSZip();
-    return zip.loadAsync(file)
-        .then((archive) => {
-            // Read JSON story descriptor
-            return archive.file("story.json").async('string').then(storyJson => {
-                let json = JSON.parse(storyJson);
+/** More than what any format of the device holds: beyond, it is not a number of choices */
+const MAX_OPTIONS = 256;
 
-                var loadedModel = new PackDiagramModel(json.title, json.version, (json.description || ''), (json.nightModeAvailable || false));
+/*
+ * Reads a story into the model of the editor.
+ *
+ * Whoever opens a story here may well do so because something is wrong with it. So what is missing
+ * stops nothing: an image or a sound that is named but not there is remembered as lost (see Stage), a
+ * link that leads nowhere is left out, and `damaged` tells that there is something to repair.
+ *
+ * `defaults` names what the story does not: its `title` and `thumbnail`, and its nodes, from their
+ * number, with `stage` and `action`. Stories that come from a device have no names.
+ */
+export async function readFromArchive(file, defaults = {}) {
+    let archive, json;
+    try {
+        archive = await openArchive(file);
+        json = JSON.parse((await archive.descriptor.async('string')).replace(/^\uFEFF/, ''));
+    } catch (e) {
+        throw unreadable(e);
+    }
+    const stages = (json.stageNodes || []).filter(node => node);
+    const actions = (json.actionNodes || []).filter(node => node);
+    if (stages.length === 0) {
+        throw unreadable(new Error('no stage node'));
+    }
 
-                let links = [];
+    const known = (value, placeholder) => value && value !== placeholder ? value : undefined;
+    const loadedModel = new PackDiagramModel(
+        known(json.title, 'MISSING_PACK_TITLE') || defaults.title,
+        json.version || 1,
+        json.description || '',
+        json.nightModeAvailable || false
+    );
 
-                // Async load thumbnail file
-                let thumbnailPromise = new Promise((resolve, reject) => {
-                    let thumb = archive.file('thumbnail.png');
-                    if (thumb) {
-                        thumb.async('base64').then(base64Thumb => {
-                            resolve(dataUrlPrefix('thumbnail.png') + base64Thumb);
-                        });
-                    } else {
-                        resolve(null);
-                    }
-                }).then(thumb => loadedModel.thumbnail = thumb);
+    let damaged = false;
+    const links = [];
+    const assets = [];
 
-                let assetsPromises = [
-                    thumbnailPromise
-                ];
+    // Async load from asset files
+    const load = (fileName, stage, kind, set) => {
+        if (fileName) {
+            assets.push(archive.asset(fileName).then(content => {
+                if (content) {
+                    set(dataUrlPrefix(fileName) + content);
+                } else {
+                    stage.lost[kind] = true;
+                    damaged = true;
+                }
+            }));
+        }
+    };
+    const link = (port, target) => {
+        if (port && target) {
+            links.push(port.link(target));
+        } else if (port) {
+            damaged = true;
+        }
+    };
+    const place = (node, position) => {
+        if (position) {
+            node.setPosition(position.x, position.y);
+        }
+    };
 
-
-                // First, load nodes ignoring transitions
-
-                // Actual action nodes
-                let actionNodes = new Map(
-                    json.actionNodes.filter(node => (node.type || 'action') === 'action').map(node => {
-                        // Build action node
-                        var actionNode = new ActionNodeModel({ name: node.name });
-                        if (node.position) {
-                            actionNode.setPosition(node.position.x, node.position.y);
-                        }
-                        return [node.id, actionNode];
-                    })
-                );
-
-                // Group 'virtual' action and stage nodes
-                let virtualNodes = json.actionNodes.filter(node => (node.type || 'action') !== 'action')
-                    .concat(json.stageNodes.filter(node => (node.type || 'stage') !== 'stage'))
-                    .reduce(
-                        (acc, node) => {
-                            if (!acc[node.groupId]) {
-                                acc[node.groupId] = [];
-                            }
-                            acc[node.groupId].push(node);
-                            return acc;
-                        },
-                        {}
-                    );
-                console.log(virtualNodes);
-
-                // Build simplified nodes from 'virtual' nodes
-                let simplifiedNodes = new Map(
-                    Object.values(virtualNodes).map(group => {
-                        // Story node
-                        if (group[0].type.startsWith('story')) {
-                            let storyVirtualStage = group.find(node => node.type === 'story');
-                            let storyVirtualAction = group.find(node => node.type === 'story.storyaction');
-                            let storyNode = new StoryNodeModel({ name: storyVirtualStage.name, uuid: storyVirtualStage.groupId });
-                            if (storyVirtualStage.controlSettings.home === false) {
-                                storyNode.setDisableHome(true);
-                            }
-                            // Async load from asset files
-                            let audioPromise = new Promise((resolve, reject) => {
-                                if (storyVirtualStage.audio) {
-                                    archive.file('assets/' + storyVirtualStage.audio).async('base64').then(base64Asset => {
-                                        resolve(dataUrlPrefix(storyVirtualStage.audio) + base64Asset);
-                                    });
-                                } else {
-                                    resolve(null);
-                                }
-                            }).then(audio => storyNode.setAudio(audio));
-                            // Will have to wait for asset promises
-                            assetsPromises.push(audioPromise);
-                            if (storyVirtualAction.position) {
-                                storyNode.setPosition(storyVirtualAction.position.x, storyVirtualAction.position.y);
-                            }
-                            return [storyVirtualAction.id, storyNode];
-                        }
-                        // Menu node
-                        else if (group[0].type.startsWith('menu')) {
-                            let menuQuestionVirtualStage = group.find(node => node.type === 'menu.questionstage');
-                            let menuQuestionVirtualAction = group.find(node => node.type === 'menu.questionaction');
-                            let menuNode = new MenuNodeModel({ name: menuQuestionVirtualStage.name, uuid: menuQuestionVirtualStage.groupId });
-                            // Async load from asset files
-                            let audioPromise = new Promise((resolve, reject) => {
-                                if (menuQuestionVirtualStage.audio) {
-                                    archive.file('assets/' + menuQuestionVirtualStage.audio).async('base64').then(base64Asset => {
-                                        resolve(dataUrlPrefix(menuQuestionVirtualStage.audio) + base64Asset);
-                                    });
-                                } else {
-                                    resolve(null);
-                                }
-                            }).then(audio => menuNode.setQuestionAudio(audio));
-                            // Will have to wait for asset promises
-                            assetsPromises.push(audioPromise);
-                            // Options
-                            group.filter(node => node.type === 'menu.optionstage').forEach((optionVirtualStage, idx) => {
-                                menuNode.addOption();
-                                menuNode.setOptionName(idx, optionVirtualStage.name);
-                                // Async load from asset files
-                                let imagePromise = new Promise((resolve, reject) => {
-                                    if (optionVirtualStage.image) {
-                                        archive.file('assets/' + optionVirtualStage.image).async('base64').then(base64Asset => {
-                                            resolve(dataUrlPrefix(optionVirtualStage.image) + base64Asset);
-                                        });
-                                    } else {
-                                        resolve(null);
-                                    }
-                                }).then(image => menuNode.setOptionImage(idx, image));
-                                let audioPromise = new Promise((resolve, reject) => {
-                                    if (optionVirtualStage.audio) {
-                                        archive.file('assets/' + optionVirtualStage.audio).async('base64').then(base64Asset => {
-                                            resolve(dataUrlPrefix(optionVirtualStage.audio) + base64Asset);
-                                        });
-                                    } else {
-                                        resolve(null);
-                                    }
-                                }).then(audio => menuNode.setOptionAudio(idx, audio));
-                                // Will have to wait for asset promises
-                                assetsPromises.push(imagePromise);
-                                assetsPromises.push(audioPromise);
-                            });
-                            if (menuQuestionVirtualAction.position) {
-                                menuNode.setPosition(menuQuestionVirtualAction.position.x, menuQuestionVirtualAction.position.y);
-                            }
-                            // Default option policy
-                            menuNode.setDefaultOption(menuQuestionVirtualStage.okTransition.optionIndex);
-                            return [menuQuestionVirtualAction.id, menuNode];
-                        }
-                        // Cover node (TODO make sure there is only one start node !)
-                        else if (group[0].type.startsWith('cover')) {
-                            let coverNode = new CoverNodeModel({ name: group[0].name, uuid: group[0].uuid });
-                            // Async load from asset files
-                            let imagePromise = new Promise((resolve, reject) => {
-                                if (group[0].image) {
-                                    archive.file('assets/' + group[0].image).async('base64').then(base64Asset => {
-                                        resolve(dataUrlPrefix(group[0].image) + base64Asset);
-                                    });
-                                } else {
-                                    resolve(null);
-                                }
-                            }).then(image => coverNode.setImage(image));
-                            let audioPromise = new Promise((resolve, reject) => {
-                                if (group[0].audio) {
-                                    archive.file('assets/' + group[0].audio).async('base64').then(base64Asset => {
-                                        resolve(dataUrlPrefix(group[0].audio) + base64Asset);
-                                    });
-                                } else {
-                                    resolve(null);
-                                }
-                            }).then(audio => coverNode.setAudio(audio));
-                            // Will have to wait for asset promises
-                            assetsPromises.push(imagePromise);
-                            assetsPromises.push(audioPromise);
-                            if (group[0].position) {
-                                coverNode.setPosition(group[0].position.x, group[0].position.y);
-                            }
-                            return [coverNode.uuid, coverNode];
-                        }
-                        else {
-                            // TODO error
-                            console.log('UNKNOWN SIMPLIFIED NODES GROUP: %o', group);
-                            return [null, null];
-                        }
-                    })
-                );
-                console.log(simplifiedNodes);
-
-                // Actual stage nodes
-                let stageNodes = new Map(
-                    json.stageNodes.filter(node => (node.type || 'stage') === 'stage').map(node => {
-                        // Build stage node
-                        var stageNode = new StageNodeModel({ name: node.name, uuid: node.uuid });
-                        // Square one
-                        stageNode.setSquareOne(node.squareOne || false);
-                        // Async load from asset files
-                        let imagePromise = new Promise((resolve, reject) => {
-                            if (node.image) {
-                                archive.file('assets/'+node.image).async('base64').then(base64Asset => {
-                                    resolve(dataUrlPrefix(node.image) + base64Asset);
-                                });
-                            } else {
-                                resolve(null);
-                            }
-                        }).then(image => stageNode.setImage(image));
-                        let audioPromise = new Promise((resolve, reject) => {
-                            if (node.audio) {
-                                archive.file('assets/'+node.audio).async('base64').then(base64Asset => {
-                                    resolve(dataUrlPrefix(node.audio) + base64Asset);
-                                });
-                            } else {
-                                resolve(null);
-                            }
-                        }).then(audio => stageNode.setAudio(audio));
-
-                        // Will have to wait for asset promises
-                        assetsPromises.push(imagePromise);
-                        assetsPromises.push(audioPromise);
-
-                        stageNode.setControl('wheel', node.controlSettings.wheel);
-                        stageNode.setControl('ok', node.controlSettings.ok);
-                        stageNode.setControl('home', node.controlSettings.home);
-                        stageNode.setControl('pause', node.controlSettings.pause);
-                        stageNode.setControl('autoplay', node.controlSettings.autoplay);
-                        if (node.position) {
-                            stageNode.setPosition(node.position.x, node.position.y);
-                        }
-                        return [node.uuid, stageNode];
-                    })
-                );
+    assets.push(archive.thumbnail().then(content => {
+        loadedModel.thumbnail = content ? dataUrlPrefix('thumbnail.png') + content : (defaults.thumbnail || null);
+    }));
 
 
-                // Then, add links / transitions between nodes
+    // First, load nodes ignoring transitions
 
-                // Add options links from actual action nodes to actual stage nodes
-                json.actionNodes.filter(node => (node.type || 'action') === 'action').forEach(node => {
-                    var actionNode = actionNodes.get(node.id);
-                    node.options.forEach((opt, idx) => {
-                        while (actionNode.optionsOut.length <= idx) {
-                            actionNode.addOption();
-                        }
-                        let optionPort = actionNode.optionsOut[idx];
-                        if (opt) {
-                            links.push(optionPort.link(stageNodes.get(opt).fromPort));
-                        }
-                    });
-                });
+    // There is only one cover: another one is a stage like any other
+    const cover = stages.find(node => node.type === 'cover');
+    const isVirtual = node => node === cover || /^(story|menu)(\.|$)/.test(node.type || '');
 
-                // Add links from actual stage nodes to actual action nodes or simplified nodes
-                json.stageNodes.filter(node => (node.type || 'stage') === 'stage').forEach(node => {
-                    var stageNode = stageNodes.get(node.uuid);
-                    if (node.okTransition) {
-                        links.push(stageNode.okPort.link(getTransitionTargetNode(node.okTransition, actionNodes, simplifiedNodes)));
-                    }
-                    // Make sure home port exists, because a bug in pack writer produced incorrect story packs with home transition and disabled home button (#100)
-                    if (node.homeTransition && stageNode.homePort) {
-                        links.push(stageNode.homePort.link(getTransitionTargetNode(node.homeTransition, actionNodes, simplifiedNodes)))
-                    }
-                });
+    // Actual action nodes
+    const actionNodes = new Map();
+    actions.filter(node => !isVirtual(node)).forEach((node, idx) => {
+        let actionNode = new ActionNodeModel({ name: known(node.name, 'MISSING_NAME') || nameOf(defaults.action, idx) });
+        place(actionNode, node.position);
+        actionNodes.set(node.id, actionNode);
+    });
 
-                // Add links from simplified nodes
-                Object.values(virtualNodes).forEach(group => {
-                    // Story node
-                    if (group[0].type.startsWith('story')) {
-                        let storyVirtualStage = group.find(node => node.type === 'story');
-                        let storyVirtualAction = group.find(node => node.type === 'story.storyaction');
-                        let storyNode = simplifiedNodes.get(storyVirtualAction.id);
-                        // Add 'ok' and 'home' transitions if they do not point to the 'first useful node' (default behaviour)
-                        let coverNode = json.stageNodes.filter(node => node.squareOne)
-                            .concat(Object.values(virtualNodes).filter(grp => grp[0].type.startsWith('cover')).map(grp => grp[0]))[0];
-                        let firstUsefulNodeUuid = coverNode.okTransition.actionNode;
-                        if (storyVirtualStage.okTransition.actionNode !== firstUsefulNodeUuid) {
-                            // Enable custom OK transition to create OK port
-                            storyNode.setCustomOkTransition(true);
-                            // Create link
-                            links.push(storyNode.okPort.link(getTransitionTargetNode(storyVirtualStage.okTransition, actionNodes, simplifiedNodes)));
-                        }
-                        // Home transition may be disabled
-                        if (!storyNode.disableHome && storyVirtualStage.homeTransition.actionNode !== firstUsefulNodeUuid) {
-                            // Enable custom Home transition to create Home port
-                            storyNode.setCustomHomeTransition(true);
-                            // Create link
-                            links.push(storyNode.homePort.link(getTransitionTargetNode(storyVirtualStage.homeTransition, actionNodes, simplifiedNodes)));
-                        }
-                        simplifiedNodes.set(storyVirtualAction.id, storyNode);
-                    }
-                    // Menu node: options transitions
-                    else if (group[0].type.startsWith('menu')) {
-                        let menuQuestionVirtualAction = group.find(node => node.type === 'menu.questionaction');
-                        let menuNode = simplifiedNodes.get(menuQuestionVirtualAction.id);
-                        // Options transitions
-                        group.filter(node => node.type === 'menu.optionstage').forEach((optionVirtualStage, idx) => {
-                            if (optionVirtualStage.okTransition) {
-                                links.push(menuNode.optionsOut[idx].link(getTransitionTargetNode(optionVirtualStage.okTransition, actionNodes, simplifiedNodes)));
-                            }
-                        });
-                    }
-                    // Cover node: OK transition
-                    else if (group[0].type.startsWith('cover')) {
-                        let coverNode = simplifiedNodes.get(group[0].uuid);
-                        if (group[0].okTransition) {
-                            links.push(coverNode.okPort.link(getTransitionTargetNode(group[0].okTransition, actionNodes, simplifiedNodes)));
-                        }
-                    }
-                    else {
-                        // TODO error
-                        console.log('UNKNOWN SIMPLIFIED NODES GROUP: %o', group);
-                    }
-                });
+    // Group 'virtual' action and stage nodes
+    const groups = new Map();
+    actions.concat(stages).filter(isVirtual).forEach(node => {
+        const id = node.groupId || node.uuid || node.id;
+        groups.set(id, (groups.get(id) || []).concat(node));
+    });
 
-
-                // Wait for asset promises
-                return Promise.all(assetsPromises)
-                    .then(assets => {
-                        stageNodes.forEach(node => loadedModel.addNode(node));
-                        actionNodes.forEach(node => loadedModel.addNode(node));
-                        simplifiedNodes.forEach(node => loadedModel.addNode(node));
-                        links.forEach(link => loadedModel.addLink(link));
-
-                        // Auto distribute nodes if positions are missing
-                        let missingPositions = json.actionNodes
-                            .filter(node => (node.type || 'action') === 'action' || (node.type || 'action') === 'menu.questionaction' || (node.type || 'action') === 'story.storyaction')
-                            .concat(json.stageNodes.filter(node => (node.type || 'stage') === 'stage' || (node.type || 'stage') === 'cover'))
-                            .filter(node =>
-                                typeof node.position === 'undefined' || node.position == null || (node.position.x === 0 && node.position.y === 0)
-                            ).length > 0;
-                        console.log(missingPositions ? "POSITIONS ARE MISSING. AUTO DISTRIBUTE" : "POSITIONS ARE SET");
-                        if (missingPositions) {
-                            let distributedNodes = distributeGraph(loadedModel);
-                            distributedNodes.forEach(node => {
-                                let modelNode = loadedModel.getNode(node.id);
-                                modelNode.setPosition(node.x - node.width / 2, node.y - node.height / 2);
-                            });
-                        }
-
-                        return loadedModel;
-                    });
+    // Build simplified nodes from 'virtual' nodes. Transitions lead to them through the identifier of
+    // their incoming action node.
+    const simplifiedNodes = new Map();
+    const stories = [];
+    const menus = [];
+    let coverNode = null;
+    groups.forEach((group, groupId) => {
+        // Cover node
+        if (group[0] === cover) {
+            coverNode = new CoverNodeModel({ name: cover.name, uuid: cover.uuid });
+            load(cover.image, coverNode.stage, 'image', image => coverNode.setImage(image));
+            load(cover.audio, coverNode.stage, 'audio', audio => coverNode.setAudio(audio));
+            place(coverNode, cover.position);
+            return;
+        }
+        const named = suffix => group.find(node => node.type === suffix);
+        const nameFrom = (stage, action) => (stage && stage.name) || (action && action.name && action.name.replace(/\.[a-z]+$/, ''));
+        // Story node
+        if (group[0].type.startsWith('story')) {
+            const stage = named('story');
+            const action = named('story.storyaction');
+            const node = new StoryNodeModel({ name: nameFrom(stage, action), uuid: groupId });
+            if (stage) {
+                if (stage.controlSettings && stage.controlSettings.home === false) {
+                    node.setDisableHome(true);
+                }
+                load(stage.audio, node.stage, 'audio', audio => node.setAudio(audio));
+            } else {
+                // Its place is there, and it is not
+                node.stage.lost.audio = true;
+                damaged = true;
+            }
+            place(node, action && action.position);
+            simplifiedNodes.set(action ? action.id : groupId, node);
+            stories.push({ node, stage });
+        }
+        // Menu node
+        else {
+            const question = named('menu.questionstage');
+            const questionAction = named('menu.questionaction');
+            const optionsAction = named('menu.optionsaction');
+            const node = new MenuNodeModel({ name: nameFrom(question, questionAction), uuid: groupId });
+            if (question) {
+                load(question.audio, node.questionStage, 'audio', audio => node.setQuestionAudio(audio));
+            } else {
+                node.questionStage.lost.audio = true;
+                damaged = true;
+            }
+            // Options, including those the menu announces and that are not there
+            const found = group.filter(stage => stage.type === 'menu.optionstage');
+            const announced = ((optionsAction && optionsAction.options) || []).map(uuid => found.find(stage => stage.uuid === uuid));
+            const options = announced.concat(found.filter(stage => announced.indexOf(stage) === -1));
+            (options.length > 0 ? options : [undefined]).forEach((option, idx) => {
+                node.addOption();
+                if (option) {
+                    node.setOptionName(idx, option.name || node.getOptionName(idx));
+                    load(option.image, node.optionsStages[idx], 'image', image => node.setOptionImage(idx, image));
+                    load(option.audio, node.optionsStages[idx], 'audio', audio => node.setOptionAudio(idx, audio));
+                } else {
+                    node.optionsStages[idx].lost.audio = true;
+                    damaged = true;
+                }
             });
+            // Default option policy
+            const defaultOption = question && question.okTransition ? question.okTransition.optionIndex : 0;
+            node.setDefaultOption(defaultOption >= -1 && defaultOption < node.optionsStages.length ? defaultOption : 0);
+            place(node, questionAction && questionAction.position);
+            simplifiedNodes.set(questionAction ? questionAction.id : groupId, node);
+            menus.push({ node, options });
+        }
+    });
 
-        }, e => {
-            console.log("Error reading " + file.name + ": " + e.message)
+    // Actual stage nodes
+    const stageNodes = new Map();
+    const actualStages = stages.filter(node => !isVirtual(node));
+    // A story starts somewhere: with its first scene, unless told otherwise
+    const squareOne = cover ? null : (actualStages.find(node => node.squareOne) || actualStages[0]);
+    actualStages.forEach((node, idx) => {
+        let stageNode = new StageNodeModel({ name: known(node.name, 'MISSING_NAME') || nameOf(defaults.stage, idx), uuid: node.uuid });
+        stageNode.setSquareOne(node === squareOne);
+        load(node.image, stageNode.stage, 'image', image => stageNode.setImage(image));
+        load(node.audio, stageNode.stage, 'audio', audio => stageNode.setAudio(audio));
+        const controls = node.controlSettings || { ok: !!node.okTransition, home: !!node.homeTransition };
+        ['wheel', 'ok', 'home', 'pause', 'autoplay'].forEach(control => stageNode.setControl(control, controls[control] || false));
+        place(stageNode, node.position);
+        stageNodes.set(node.uuid, stageNode);
+    });
+
+
+    // Then, add links / transitions between nodes
+
+    // Add options links from actual action nodes to actual stage nodes
+    actions.filter(node => !isVirtual(node)).forEach(node => {
+        const actionNode = actionNodes.get(node.id);
+        (node.options || []).forEach((uuid, idx) => {
+            actionNode.addOption();
+            const target = stageNodes.get(uuid);
+            // Nothing leads to the start of the story, which has no such port
+            link(actionNode.optionsOut[idx], target && target.fromPort);
         });
+        if (actionNode.optionsOut.length === 0) {
+            actionNode.addOption();
+            damaged = true;
+        }
+    });
 
+    const targetOf = transition => {
+        // A choice that the list of choices does not have: it is missing, and here is its place
+        const actionNode = actionNodes.get(transition.actionNode);
+        while (actionNode && actionNode.optionsIn.length <= transition.optionIndex && transition.optionIndex < MAX_OPTIONS) {
+            actionNode.addOption();
+            damaged = true;
+        }
+        return getTransitionTarget(transition, actionNodes, simplifiedNodes);
+    };
+
+    // Add links from actual stage nodes to actual action nodes or simplified nodes
+    actualStages.forEach(node => {
+        const stageNode = stageNodes.get(node.uuid);
+        // There is no port when the button is disabled: whatever the transition, it is never followed (#100)
+        if (node.okTransition) {
+            link(stageNode.okPort, targetOf(node.okTransition));
+        }
+        if (node.homeTransition) {
+            link(stageNode.homePort, targetOf(node.homeTransition));
+        }
+    });
+
+    // Add links from simplified nodes
+    if (cover && cover.okTransition) {
+        link(coverNode.okPort, targetOf(cover.okTransition));
+    }
+    menus.forEach(({ node, options }) => options.forEach((option, idx) => {
+        if (option && option.okTransition) {
+            link(node.optionsOut[idx], targetOf(option.okTransition));
+        }
+    }));
+    // Story node: 'ok' and 'home' transitions if they do not point to the 'first useful node' (default behaviour)
+    const start = cover || squareOne;
+    const firstUsefulNode = start && start.okTransition ? start.okTransition.actionNode : null;
+    stories.filter(({ stage }) => stage).forEach(({ node, stage }) => {
+        if (stage.okTransition && stage.okTransition.actionNode !== firstUsefulNode) {
+            // Creates OK port
+            node.setCustomOkTransition(true);
+            link(node.okPort, targetOf(stage.okTransition));
+        }
+        // Home transition may be disabled
+        if (!node.disableHome && stage.homeTransition && stage.homeTransition.actionNode !== firstUsefulNode) {
+            // Creates Home port
+            node.setCustomHomeTransition(true);
+            link(node.homePort, targetOf(stage.homeTransition));
+        }
+    });
+
+
+    // Wait for asset promises
+    await Promise.all(assets);
+
+    stageNodes.forEach(node => loadedModel.addNode(node));
+    actionNodes.forEach(node => loadedModel.addNode(node));
+    if (coverNode) {
+        loadedModel.addNode(coverNode);
+    }
+    simplifiedNodes.forEach(node => loadedModel.addNode(node));
+    links.forEach(each => loadedModel.addLink(each));
+
+    // Auto distribute nodes if positions are missing
+    if (loadedModel.getNodes().some(node => node.getX() === 0 && node.getY() === 0)) {
+        distributeGraph(loadedModel).forEach(node => {
+            let modelNode = loadedModel.getNode(node.id);
+            modelNode.setPosition(node.x - node.width / 2, node.y - node.height / 2);
+        });
+    }
+
+    return { model: loadedModel, damaged };
+}
+
+function unreadable(cause) {
+    console.error('not a story', cause);
+    const error = new Error('Not a story: ' + cause.message);
+    error.code = 'PACK_UNREADABLE';
+    return error;
+}
+
+function nameOf(name, idx) {
+    return name ? name(idx + 1) : undefined;
+}
+
+/*
+ * The files of a story, wherever they are in the archive: people compress the folder instead of its
+ * content, some Windows tools separate folders their own way, and macOS adds copies of its own.
+ */
+async function openArchive(file) {
+    const archive = await new JSZip().loadAsync(file);
+    const files = new Map();
+    Object.values(archive.files)
+        .filter(entry => !entry.dir)
+        .map(entry => [entry.name.replace(/\\/g, '/').toLowerCase(), entry])
+        .filter(([path]) => !path.startsWith('__macosx/'))
+        .forEach(([path, entry]) => files.set(path, entry));
+    const [descriptor] = Array.from(files.keys())
+        .filter(path => /(^|\/)story\.json$/.test(path))
+        .sort((a, b) => a.length - b.length);
+    if (!descriptor) {
+        throw new Error('no story.json');
+    }
+    const folder = descriptor.slice(0, -'story.json'.length);
+    // Nothing, rather than a failure, when a file is missing, empty or damaged
+    const read = async path => {
+        const entry = files.get(folder + path.toLowerCase());
+        try {
+            return (entry && await entry.async('base64')) || null;
+        } catch (e) {
+            console.error('unreadable file in the archive: ' + path, e);
+            return null;
+        }
+    };
+    return {
+        descriptor: files.get(descriptor),
+        asset: name => read('assets/' + name),
+        thumbnail: () => read('thumbnail.png')
+    };
 }
 
 function dataUrlPrefix(assetFileName) {
@@ -371,26 +352,17 @@ function dataUrlPrefix(assetFileName) {
     }
 }
 
-function getTransitionTargetNode(transition, actionNodes, simplifiedNodes) {
+/** The port a transition leads to, or nothing if there is no such place. */
+function getTransitionTarget(transition, actionNodes, simplifiedNodes) {
     // Try to find an actual action node
-    let actionNode = actionNodes.get(transition.actionNode);
+    const actionNode = actionNodes.get(transition.actionNode);
     if (actionNode) {
-        while (actionNode.optionsIn.length <= transition.optionIndex) {
-            actionNode.addOption();
-        }
-        let optionPort = actionNode.optionsIn[transition.optionIndex];
-        if (transition.optionIndex === -1) {
-            optionPort = actionNode.randomOptionIn;
-        }
-        return optionPort;
+        return transition.optionIndex === -1 ? actionNode.randomOptionIn : actionNode.optionsIn[transition.optionIndex];
     }
     // Otherwise, target must be a simplified node
-    else {
-        return simplifiedNodes.get(transition.actionNode).fromPort;
-    }
+    const simplifiedNode = simplifiedNodes.get(transition.actionNode);
+    return simplifiedNode && simplifiedNode.fromPort;
 }
-
-
 
 function nodeSize(node) {
     switch (node.getType()) {

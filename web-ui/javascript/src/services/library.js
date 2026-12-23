@@ -17,14 +17,14 @@ export const fetchLibraryPacks = () => {
         .then(handleJsonOrError);
 };
 
-export const downloadFromLibrary = async (uuid, path) => {
-    const response = await fetch('/api/library/download', {
+/** A pack as an archive the editor can open, whatever its format and even if it is damaged */
+export const editableFromLibrary = async (path) => {
+    const response = await fetch('/api/library/edit', {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({uuid, path})
+        body: JSON.stringify({path})
     });
-    // The body is the pack itself, unless it is the reason why there is none
-    return response.ok ? response : handleJsonOrError(response);
+    return response.ok ? response.blob() : handleJsonOrError(response);
 };
 
 export const uploadToLibrary = async (uuid, path, packData, progressHandler) => {

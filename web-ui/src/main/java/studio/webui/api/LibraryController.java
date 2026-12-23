@@ -13,14 +13,17 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import io.vertx.ext.web.Router;
+import org.apache.commons.io.FileUtils;
 import studio.core.v1.Constants;
 import studio.webui.service.LibraryService;
+import studio.webui.service.LibraryService.Received;
 import studio.webui.service.OperationFailure;
 import studio.webui.service.OperationFailure.Code;
 import studio.webui.service.ProvenanceVerdict;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -73,15 +76,39 @@ public class LibraryController {
                     );
         });
 
+        // Local library pack, whatever its format and its condition, as an archive for the editor
+        router.post("/edit").handler(ctx -> {
+            String packPath = ctx.getBodyAsJson().getString("path");
+            CompletableFuture.supplyAsync(() -> libraryService.editableArchive(packPath), conversions).whenComplete((archive, e) -> {
+                if (e != null) {
+                    LOGGER.error("Failed to open pack for the editor", e);
+                    ctx.fail(500, e);
+                    return;
+                }
+                ctx.response()
+                        .putHeader("content-type", "application/zip")
+                        .putHeader("Content-Length", "" + archive.toFile().length())
+                        .sendFile(archive.toString(), sent -> FileUtils.deleteQuietly(archive.toFile()));
+            });
+        });
+
         // Local library pack upload
         router.post("/upload").blockingHandler(ctx -> {
             String uuid = ctx.request().getFormAttribute("uuid");
             String packPath = ctx.request().getFormAttribute("path");
-            boolean added = libraryService.addPackFile(packPath, ctx.fileUploads().iterator().next().uploadedFileName());
+            String uploaded = ctx.fileUploads().iterator().next().uploadedFileName();
+            Received received = libraryService.examine(Paths.get(uploaded), packPath);
+            if (received == Received.NOT_A_PACK) {
+                ctx.fail(500, new OperationFailure(Code.PACK_UNREADABLE, "Not a pack: " + packPath));
+                return;
+            }
+            boolean added = libraryService.addPackFile(packPath, uploaded);
             if (added) {
                 ctx.response()
                         .putHeader("content-type", "application/json")
-                        .end(Json.encode(new JsonObject().put("success", true)));
+                        .end(Json.encode(new JsonObject()
+                                .put("success", true)
+                                .put("damaged", received == Received.DAMAGED_PACK)));
             } else {
                 LOGGER.error("Pack was not added to library");
                 ctx.fail(500, new OperationFailure(Code.PERMISSION_DENIED, "Pack was not added to library", packPath, null));

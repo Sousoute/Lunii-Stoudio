@@ -1,15 +1,13 @@
 {
-
   "header": {
-    "welcome": "Bienvenue dans STUdio",
+    "welcome": "Bienvenue dans Lunii Stoudio",
     "buttons": {
       "library": "Bibliothèque",
       "editor": "Éditeur",
       "settings": "Paramètres",
-      "quit": "Quitter STUdio"
+      "quit": "Quitter Lunii Stoudio"
     }
   },
-
   "library": {
     "device": {
       "title": "APPAREIL",
@@ -21,14 +19,14 @@
       "sdcardsize": "Taille Carte SD :",
       "sdcardunit": "Go",
       "packs": {
-        "length" : "Nombre de packs :"
-      }      
+        "length": "Nombre de packs :"
+      }
     },
     "local": {
       "title": "BIBLIOTHÈQUE LOCALE",
       "path": "Chemin :",
       "packs": {
-        "length" : "Nombre de packs :"
+        "length": "Nombre de packs :"
       },
       "empty": {
         "header": "Aucun pack d'histoires dans la bibliothèque.",
@@ -39,7 +37,7 @@
       "convertPackToArchive": "Convertir ce pack d'histoires au format archive (éditable)",
       "convertPackToRaw": "Convertir ce pack d'histoires au format brut (v1.x)",
       "convertPackToFs": "Convertir ce pack d'histoires au format FS (v2.x)",
-      "editPack": "Ouvrir ce pack d'histoires dans l'éditeur",
+      "editPack": "Modifier cette histoire",
       "removePack": "Supprimer ce pack d'histoires de la bibliothèque",
       "addPack": "Ajouter un pack d'histoires à la bibliothèque"
     },
@@ -51,7 +49,6 @@
     },
     "nightMode": "Mode nuit disponible"
   },
-
   "editor": {
     "actions": {
       "save": "Enregistrer le pack dans la bibliothèque",
@@ -136,17 +133,31 @@
     "verify": {
       "errors": {
         "fromPort": "Il manque le lien entrant (port FROM).",
-        "okPort": "Il manque le lien sortant (port OK).",
+        "okPort": "Rien ne suit cet élément : reliez sa sortie (OK) à la suite.",
         "invalidOkPort": "Le lien sortant ne doit pas arriver sur le même nœud de scène (port OK).",
         "invalidHomePort": "Le lien sortant ne doit pas arriver sur le même nœud de scène (port MAISON).",
         "assets": "Image ou son manquant.",
         "optionsIn": "Il manque le lien entrant vers (au moins) une option.",
-        "optionsOut": "Il manque le lien sortant pour l'option #{{index}}.",
-        "optionAssets": "Image ou son manquant pour l'option #{{index}}."
+        "optionsOut": "L'option #{{index}} ne mène à rien : reliez-la à la suite, ou supprimez-la.",
+        "optionAssets": "Image ou son manquant pour l'option #{{index}}.",
+        "lostImage": "Son image est absente du fichier, ou illisible : ajoutez-en une.",
+        "lostAudio": "Son enregistrement est absent du fichier, ou illisible : ajoutez-en un.",
+        "lostQuestionAudio": "L'enregistrement de la question est absent du fichier, ou illisible : ajoutez-en un.",
+        "lostOptionImage": "L'image de l'option #{{index}} est absente du fichier, ou illisible : ajoutez-en une.",
+        "lostOptionAudio": "L'enregistrement de l'option #{{index}} est absent du fichier, ou illisible : ajoutez-en un."
       }
+    },
+    "repair": {
+      "title": "À réparer : {{count}} élément",
+      "title_plural": "À réparer : {{count}} éléments",
+      "show": "Montrer cet élément"
+    },
+    "unnamed": {
+      "stage": "Scène {{number}}",
+      "action": "Choix {{number}}",
+      "title": "Histoire sans titre"
     }
   },
-
   "viewer": {
     "close": "Fermer l'aperçu",
     "options": {
@@ -155,9 +166,8 @@
       "autoplay": "Lecture automatique"
     }
   },
-
   "toasts": {
-    "quittingFailed": "STUdio n'a pas pu s'arrêter.",
+    "quittingFailed": "Lunii Stoudio n'a pas pu s'arrêter.",
     "channel": {
       "lost": "Connexion au suivi interrompue. Un transfert en cours n'est pas affecté. Reconnexion...",
       "restored": "Connexion au suivi rétablie."
@@ -174,9 +184,6 @@
       "addingFailed": "Échec de l'ajout du pack à la bibliothèque.",
       "trackingLost": "Suivi du transfert interrompu. L'extraction est toujours en cours : son état sera vérifié à la reconnexion.",
       "refreshingFailed": "Échec du rafraîchissement de la bibliothèque.",
-      "downloading": "Téléchargement du pack d'histoires depuis la bibliothèque...",
-      "downloaded": "Pack d'histoires téléchargé.",
-      "downloadingFailed": "Échec du téléchargement du pack d'histoires depuis la bibliothèque.",
       "uploading": "Téléversement du pack vers la bibliothèque...",
       "uploaded": "Pack d'histoires téléversé.",
       "uploadingFailed": "Échec du téléversement du pack d'histoires vers la bibliothèque.",
@@ -186,7 +193,8 @@
       "removing": "Retrait du pack de la bibliothèque...",
       "removed": "Pack retiré de la bibliothèque.",
       "removingFailed": "Échec du retrait du pack de la bibliothèque.",
-      "packFileWrongType": "Le fichier du pack d'histoires doit être au format archive ZIP ou au format binaire (extension .pack)."
+      "packFileWrongType": "Le fichier du pack d'histoires doit être au format archive ZIP ou au format binaire (extension .pack).",
+      "uploadedDamaged": "Ce fichier est abîmé, sans doute un téléchargement interrompu. Ce qui pouvait être lu a été ajouté à la bibliothèque : cliquez sur « Modifier » à côté de l'histoire pour voir ce qui manque."
     },
     "device": {
       "monitoring": {
@@ -240,7 +248,10 @@
       "verifyDiagramErrors": "Le diagramme contient {{count}} nœud en erreur.",
       "verifyDiagramErrors_plural": "Le diagramme contient {{count}} nœuds en erreur.",
       "verifyDiagramOK": "Le diagramme est valide.",
-      "verifyDiagramNightModeNoActionNodes": "Le mode nuit est activé mais le diagramme ne contient aucun nœud d'action."
+      "verifyDiagramNightModeNoActionNodes": "Le mode nuit est activé mais le diagramme ne contient aucun nœud d'action.",
+      "noEntryPoint": "Votre histoire n'a pas de début. Faites glisser un « Nœud départ » depuis la colonne de gauche, reliez-le à la suite, puis enregistrez.",
+      "loadedDamaged": "Il manque des éléments à cette histoire. Le panneau « À réparer » vous mène à chacun d'eux.",
+      "allRepaired": "Tout est réparé. Enregistrez votre histoire."
     },
     "viewer": {
       "missingPrev": "Impossible de trouver l'option précédente.",
@@ -261,11 +272,10 @@
         }
       },
       "loadingFailed": "Échec du chargement de la version actuelle.",
-      "fetchingFailed": "Impossible de vérifier s'il existe une nouvelle version (pas de connexion à Internet ?). STUdio fonctionne normalement."
+      "fetchingFailed": "Impossible de vérifier s'il existe une nouvelle version (pas de connexion à Internet ?). Lunii Stoudio fonctionne normalement."
     },
     "reportIssue": "Signaler cette anomalie"
   },
-
   "dialogs": {
     "shared": {
       "yes": "Oui",
@@ -281,9 +291,9 @@
         "content": "Écraser le pack d'histoires dans la bibliothèque ?"
       },
       "filenameSuggestion": {
-        "title": "Le nom de fichier peut être mis à jour",
-        "content": "Générer un nouveau nom de fichier pour ce pack d'histoires ?",
-        "line2": "(L'identifiant UUID sera également renouvelé)"
+        "title": "Est-ce une nouvelle histoire ?",
+        "content": "« Oui » : elle s'ajoutera à la bibliothèque à côté de l'originale, avec un nom de fichier tiré de son titre et un nouvel identifiant (UUID).",
+        "line2": "« Non » : c'est la même histoire, corrigée. Elle garde son nom de fichier et son identifiant."
       },
       "help": {
         "cover": {
@@ -310,7 +320,8 @@
           "title": "Diagramme et Ressources",
           "content": "<p><strong>Le diagramme représente un pack d'histoires</strong>, commençant par le point d'entrée et définissant comment l'utilisateur navigue entre les nœuds. Quelques points notables : <ul><li>Le point d'entrée du pack d'hitoires / diagramme peut être soit un Nœud Départ, soit un Nœud de Scène</li><li>Lors de l'utilisation des Nœuds Experts, vous pouvez enchaîner Nœuds de Scène et Nœuds d'Action comme vous le souhaitez, mais gardez en tête la \"règle d'or\": un Nœud de Scène ne peut pointer que vers un Nœud d'Action, et un Nœud d'Action contient une liste de Nœuds de Scène uniquement.</li><li>Vous pouvez mélanger Nœuds Experts et Nœuds Simplifiés si vous le souhaitez. L'éditeur empêchera la création de liens ne suivant pas la \"règle d'or\".</li></ul></p><p><strong>Les ressources image</strong> doivent respecter les critères suivants : <ul><li>Les format supportés sont BMP (24-bits), PNG** (sans canal alpha) and JPEG** (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li><strong>Une image de n'importe quelle taille convient</strong> : elle est adaptée à l'écran de la Lunii (320x240) sans être déformée, avec des bandes noires si nécessaire</li><li>Les images peuvent être en couleurs, bien que certaines couleurs ne seront certainement pas affichées fidèlement par l'écran situé derrière le boîtier en plastique. Gardez à l'esprit que la couleur du boîtier peut changer, comme c'est le cas pour la récente édition de Noël.</li></ul></p><p><strong>Les ressources audio</strong>  doivent respecter les critères suivants : <ul><li>Les formats supportés sont WAVE (16-bits signés, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li>Pour une meilleure lecture, les fichiers audio doivent inclure un court \"blanc\" (environ 400 ms pour les sons courts, quelques secondes pour une longue histoire) en début et fin de fichier.</li><li>Le volume doit être assez élevé. Visez un niveau de pics autour de -3dB ou supérieur, et une moyenne RMS autour de -20dB.</li></ul></p>"
         }
-      }
+      },
+      "discard": "L'histoire ouverte dans l'éditeur n'est pas enregistrée : vos changements seront perdus. Ouvrir l'autre histoire quand même ?"
     },
     "library": {
       "removeFromDevice": {
@@ -327,26 +338,28 @@
       },
       "askCleanLeftovers": {
         "title": "Un transfert précédent a été interrompu",
-        "content": "<p>Il a laissé des fichiers incomplets sur la Lunii, qui empêchent d'y mettre cette histoire.</p><p>STUdio peut supprimer ces restes et recommencer le transfert. <strong>Les autres histoires de la Lunii ne seront pas touchées.</strong></p>",
+        "content": "<p>Il a laissé des fichiers incomplets sur la Lunii, qui empêchent d'y mettre cette histoire.</p><p>Lunii Stoudio peut supprimer ces restes et recommencer le transfert. <strong>Les autres histoires de la Lunii ne seront pas touchées.</strong></p>",
         "clean": "Nettoyer et recommencer",
         "cancel": "Annuler"
       },
       "askConfirmConversion": {
-        "title": "Convertir le pack d'histoires ?",
-        "content": "<p>Une instance de ce pack d'histoires compatible avec l'appareil est déjà dans la bibliothèque, mais STUdio ne peut pas vérifier qu'elle a été produite à partir du pack que la bibliothèque contient aujourd'hui : elle peut donc ne pas correspondre.</p><p>Reconvertissez ce pack pour en être sûr, ou envoyez l'instance existante si vous savez que c'est celle que vous voulez.</p><p>(Le pack converti sera conservé dans la bibliothèque locale)</p>",
-        "contentMismatch": "<p>Une instance de ce pack d'histoires compatible avec l'appareil est déjà dans la bibliothèque, mais STUdio l'a vérifiée : elle n'a pas été produite à partir du pack que la bibliothèque contient aujourd'hui, elle n'enverrait donc pas ce que vous avez.</p><p>Reconvertissez ce pack, ou envoyez quand même l'instance existante si c'est ce que vous voulez.</p><p>(Le pack converti sera conservé dans la bibliothèque locale)</p>",
-        "convert": "Reconvertir",
-        "transfer": "Envoyer l'existante",
-        "cancel": "Annuler"
+        "title": "Quelle version envoyer ?",
+        "content": "La bibliothèque contient deux versions de cette histoire, et rien ne dit si elles sont identiques. Si vous l'avez modifiée dans l'éditeur, choisissez la première.",
+        "contentMismatch": "La bibliothèque contient deux versions différentes de cette histoire : la seconde n'a pas été préparée à partir de la première. Si vous l'avez modifiée dans l'éditeur, choisissez la première.",
+        "convert": "Envoyer la première",
+        "transfer": "Envoyer la seconde",
+        "cancel": "Annuler",
+        "convertDetails": "modifiée le {{date}} ({{path}}). Elle sera d'abord convertie pour la Lunii, et la copie convertie restera dans la bibliothèque.",
+        "transferDetails": "modifiée le {{date}} ({{path}}). Elle est déjà prête pour la Lunii."
       }
     },
     "quit": {
-      "title": "Quitter STUdio ?",
-      "content": "Si vous avez modifié une histoire dans l'éditeur, enregistrez-la d'abord : sinon, vos changements seront perdus.",
-      "quit": "Quitter",
-      "cancel": "Annuler",
-      "done": "STUdio est arrêté.",
-      "closeTab": "Vous pouvez fermer cet onglet. Pour revenir, lancez de nouveau STUdio."
+      "title": "Quitter sans enregistrer ?",
+      "content": "L'histoire ouverte dans l'éditeur n'est pas enregistrée. Si vous quittez maintenant, vos changements seront perdus.",
+      "quit": "Quitter sans enregistrer",
+      "cancel": "Revenir à mon histoire",
+      "done": "Lunii Stoudio est arrêté.",
+      "closeTab": "Vous pouvez fermer cette page. Pour revenir, lancez de nouveau Lunii Stoudio."
     },
     "settings": {
       "title": "Paramètres",
@@ -354,29 +367,29 @@
       "allowEnriched": "Utiliser le format binaire enrichi (contient les métadonnées): "
     }
   },
-
   "errors": {
     "NO_DEVICE": "Aucune Lunii n'est branchée. Branchez-la avec son câble, allumez-la, puis attendez que son contenu s'affiche ici.",
-    "DEVICE_DISCONNECTED": "La Lunii a été débranchée pendant l'opération. Rebranchez-la et recommencez : STUdio vous proposera de nettoyer ce qui reste du transfert interrompu.",
+    "DEVICE_DISCONNECTED": "La Lunii a été débranchée pendant l'opération. Rebranchez-la et recommencez : Lunii Stoudio vous proposera de nettoyer ce qui reste du transfert interrompu.",
     "DEVICE_READ_ONLY": "L'ordinateur refuse d'écrire sur la Lunii. Éjectez-la, débranchez-la, rebranchez-la, puis recommencez. Si cela ne suffit pas, sa carte mémoire a besoin d'une réparation (sous Linux : outil « Disques », « Réparer le système de fichiers »).",
     "NOT_ENOUGH_SPACE": "Il n'y a plus assez de place sur la Lunii. Retirez-en une ou plusieurs histoires (après les avoir copiées dans la bibliothèque si vous voulez les garder), puis recommencez.",
-    "UNSUPPORTED_DEVICE": "STUdio ne sait pas lire cette version de Lunii. Rien n'a été modifié sur l'appareil.",
+    "UNSUPPORTED_DEVICE": "Lunii Stoudio ne sait pas lire cette version de Lunii. Rien n'a été modifié sur l'appareil.",
     "PACK_NOT_FOUND": "Cette histoire n'est plus sur la Lunii. Débranchez puis rebranchez la Lunii pour mettre la liste à jour.",
-    "PACK_INDEX_UNREADABLE": "La liste des histoires de la Lunii est illisible. Par prudence, STUdio n'a rien modifié. Débranchez et rebranchez la Lunii ; si l'erreur revient, l'application officielle Luniistore peut la remettre en état.",
+    "PACK_INDEX_UNREADABLE": "La liste des histoires de la Lunii est illisible. Par prudence, Lunii Stoudio n'a rien modifié. Débranchez et rebranchez la Lunii ; si l'erreur revient, l'application officielle Luniistore peut la remettre en état.",
     "LEFTOVERS": "Un transfert précédent a été interrompu et a laissé des fichiers incomplets sur la Lunii. Recommencez le transfert et choisissez « Nettoyer et recommencer ».",
-    "PACK_INDEX_UNCERTAIN": "Un transfert interrompu a peut-être abîmé la liste des histoires de la Lunii. STUdio n'y touche pas, pour ne pas les perdre. Copiez le contenu de la Lunii sur votre ordinateur avant toute autre manipulation, puis signalez le problème.",
+    "PACK_INDEX_UNCERTAIN": "Un transfert interrompu a peut-être abîmé la liste des histoires de la Lunii. Lunii Stoudio n'y touche pas, pour ne pas les perdre. Copiez le contenu de la Lunii sur votre ordinateur avant toute autre manipulation, puis signalez le problème.",
     "FOLDER_IN_USE": "Une autre histoire de la Lunii occupe déjà l'emplacement prévu pour celle-ci. Pour installer celle-ci, retirez d'abord l'autre de la Lunii.",
     "TRANSFER_IN_PROGRESS": "Cette histoire est déjà en cours de transfert. Attendez la fin sans débrancher la Lunii.",
     "PACK_ALREADY_ON_DEVICE": "Cette histoire est déjà sur la Lunii. Pour la remplacer, retirez-la d'abord de la Lunii, puis recommencez.",
     "PACK_FILE_MISSING": "Le fichier de cette histoire n'est plus dans la bibliothèque. Il a peut-être été déplacé ou supprimé. Rechargez la page pour mettre la liste à jour.",
     "PACK_ALREADY_IN_LIBRARY": "Cette histoire est déjà dans la bibliothèque : il n'y a rien à copier.",
-    "PACK_UNREADABLE": "Le fichier de cette histoire est abîmé ou incomplet. Téléchargez-le ou exportez-le à nouveau, puis ajoutez-le à la bibliothèque.",
+    "PACK_UNREADABLE": "Ce fichier n'est pas une histoire que Lunii Stoudio sait lire, ou il est abîmé. Téléchargez-le ou exportez-le à nouveau, puis ajoutez-le à la bibliothèque.",
+    "STORY_INCOMPLETE": "Cette histoire est incomplète : dans « {{detail}} », il manque un son, une image ou un lien vers la suite. Cliquez sur « Modifier » à côté de l'histoire : le panneau « À réparer » vous montrera quoi. Enregistrez, puis recommencez.",
     "IMAGE_UNREADABLE": "L'image de « {{detail}} » ne peut pas être lue. Ouvrez l'histoire dans l'éditeur, remplacez cette image par une image JPEG ou PNG, enregistrez, puis recommencez.",
     "AUDIO_UNREADABLE": "Le son de « {{detail}} » ne peut pas être lu. Ouvrez l'histoire dans l'éditeur, remplacez ce son par un fichier MP3, OGG ou WAV, enregistrez, puis recommencez.",
     "COMPUTER_DISK_FULL": "Le disque de l'ordinateur est plein. Libérez de la place, puis recommencez.",
     "PERMISSION_DENIED": "L'ordinateur a refusé l'accès à « {{detail}} ». Vérifiez que ce fichier ou ce dossier vous appartient et qu'il n'est pas ouvert dans un autre logiciel.",
-    "BUSY": "Un transfert est en cours. Attendez qu'il soit terminé pour quitter STUdio, sans débrancher la Lunii.",
-    "SERVER_UNREACHABLE": "STUdio ne répond plus : il a sans doute été fermé. Relancez-le, puis rechargez cette page.",
-    "UNKNOWN": "Recommencez l'opération. Si l'erreur revient, relancez STUdio. Si elle persiste, signalez-la : les détails techniques seront joints."
+    "BUSY": "Un transfert est en cours. Attendez qu'il soit terminé pour quitter Lunii Stoudio, sans débrancher la Lunii.",
+    "SERVER_UNREACHABLE": "Lunii Stoudio ne répond plus : il a sans doute été fermé. Relancez-le, puis rechargez cette page.",
+    "UNKNOWN": "Recommencez l'opération. Si l'erreur revient, relancez Lunii Stoudio. Si elle persiste, signalez-la : les détails techniques seront joints."
   }
 }

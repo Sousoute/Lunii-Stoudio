@@ -10,6 +10,9 @@ import { Provider } from 'react-redux';
 import { createStore, applyMiddleware } from 'redux';
 import thunkMiddleware from 'redux-thunk';
 
+// Before the styles of the application, which adjust it
+import 'bootstrap/dist/css/bootstrap.min.css';
+
 import App from './App';
 import rootReducer from './reducers';
 import './i18n';

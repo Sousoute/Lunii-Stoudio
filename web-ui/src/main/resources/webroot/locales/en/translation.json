@@ -1,15 +1,13 @@
 {
-
   "header": {
-    "welcome": "Welcome to STUdio",
+    "welcome": "Welcome to Lunii Stoudio",
     "buttons": {
       "library": "Pack library",
       "editor": "Pack editor",
       "settings": "Settings",
-      "quit": "Quit STUdio"
+      "quit": "Quit Lunii Stoudio"
     }
   },
-
   "library": {
     "device": {
       "title": "DEVICE",
@@ -21,14 +19,14 @@
       "sdcardsize": "SD card size:",
       "sdcardunit": "GB",
       "packs": {
-        "length" : "Number of packs:"
+        "length": "Number of packs:"
       }
     },
     "local": {
       "title": "LOCAL LIBRARY",
       "path": "Path:",
       "packs": {
-        "length" : "Number of packs:"
+        "length": "Number of packs:"
       },
       "empty": {
         "header": "No story packs in library, yet.",
@@ -39,7 +37,7 @@
       "convertPackToArchive": "Convert this story pack to (editable) archive format",
       "convertPackToRaw": "Convert this story pack to raw format (v1.x)",
       "convertPackToFs": "Convert this story pack to FS format (v2.x)",
-      "editPack": "Open this story pack in editor",
+      "editPack": "Edit this story",
       "removePack": "Remove this story pack from library",
       "addPack": "Add a story pack to the library"
     },
@@ -51,7 +49,6 @@
     },
     "nightMode": "Night mode available"
   },
-
   "editor": {
     "actions": {
       "save": "Save pack to library",
@@ -136,17 +133,31 @@
     "verify": {
       "errors": {
         "fromPort": "Incoming link is missing (FROM port).",
-        "okPort": "Outgoing link is missing (OK port).",
+        "okPort": "Nothing follows this item: link its output (OK) to what comes next.",
         "invalidOkPort": "Outgoing link must not lead to the same stage node (OK port).",
         "invalidHomePort": "Outgoing link must not lead to the same stage node (HOME port).",
         "assets": "Missing asset.",
         "optionsIn": "Incoming link is missing to (at least) one option.",
-        "optionsOut": "Outgoing link is missing for option #{{index}}.",
-        "optionAssets": "Missing asset for option #{{index}}."
+        "optionsOut": "Option #{{index}} leads nowhere: link it to what follows, or remove it.",
+        "optionAssets": "Missing asset for option #{{index}}.",
+        "lostImage": "Its image is missing from the file, or unreadable: add one.",
+        "lostAudio": "Its sound is missing from the file, or unreadable: add one.",
+        "lostQuestionAudio": "The sound of the question is missing from the file, or unreadable: add one.",
+        "lostOptionImage": "The image of option #{{index}} is missing from the file, or unreadable: add one.",
+        "lostOptionAudio": "The sound of option #{{index}} is missing from the file, or unreadable: add one."
       }
+    },
+    "repair": {
+      "title": "To repair: {{count}} item",
+      "title_plural": "To repair: {{count}} items",
+      "show": "Show this item"
+    },
+    "unnamed": {
+      "stage": "Scene {{number}}",
+      "action": "Choice {{number}}",
+      "title": "Untitled story"
     }
   },
-
   "viewer": {
     "close": "Close preview",
     "options": {
@@ -155,9 +166,8 @@
       "autoplay": "Autoplay"
     }
   },
-
   "toasts": {
-    "quittingFailed": "STUdio could not stop.",
+    "quittingFailed": "Lunii Stoudio could not stop.",
     "channel": {
       "lost": "Lost connection to transfer monitoring. A transfer in progress is not affected. Reconnecting...",
       "restored": "Connection to transfer monitoring restored."
@@ -174,9 +184,6 @@
       "addingFailed": "Failed to add pack to library.",
       "trackingLost": "Transfer monitoring was interrupted. The extraction is still running: its state will be checked when the connection is restored.",
       "refreshingFailed": "Failed to refresh library.",
-      "downloading": "Downloading pack from library...",
-      "downloaded": "Pack downloaded from library.",
-      "downloadingFailed": "Failed to download pack from library.",
       "uploading": "Uploading pack to library...",
       "uploaded": "Pack uploaded to library.",
       "uploadingFailed": "Failed to upload pack to library.",
@@ -186,7 +193,8 @@
       "removing": "Removing pack from library...",
       "removed": "Pack removed from library.",
       "removingFailed": "Failed to remove pack from library.",
-      "packFileWrongType": "Story pack file must be in ZIP archive format or binary pack format (.pack extension)."
+      "packFileWrongType": "Story pack file must be in ZIP archive format or binary pack format (.pack extension).",
+      "uploadedDamaged": "This file is damaged, probably a download that was interrupted. What could be read was added to the library: click \"Edit\" next to the story to see what is missing."
     },
     "device": {
       "monitoring": {
@@ -240,7 +248,10 @@
       "verifyDiagramErrors": "The diagram contains {{count}} node with errors.",
       "verifyDiagramErrors_plural": "The diagram contains {{count}} nodes with errors.",
       "verifyDiagramOK": "The diagram is valid.",
-      "verifyDiagramNightModeNoActionNodes": "Night mode is enabled but the diagram does not contain any action node."
+      "verifyDiagramNightModeNoActionNodes": "Night mode is enabled but the diagram does not contain any action node.",
+      "noEntryPoint": "Your story has no beginning. Drag a \"Cover Node\" from the left column, link it to what follows, then save.",
+      "loadedDamaged": "Parts of this story are missing. The \"To repair\" panel leads you to each of them.",
+      "allRepaired": "Everything is repaired. Save your story."
     },
     "viewer": {
       "missingPrev": "Cannot find previous option.",
@@ -261,11 +272,10 @@
         }
       },
       "loadingFailed": "Failed to load current version.",
-      "fetchingFailed": "Cannot check for a new version (no internet connection?). STUdio works normally."
+      "fetchingFailed": "Cannot check for a new version (no internet connection?). Lunii Stoudio works normally."
     },
     "reportIssue": "Report this issue"
   },
-
   "dialogs": {
     "shared": {
       "yes": "Yes",
@@ -281,9 +291,9 @@
         "content": "Overwrite the existing pack in library?"
       },
       "filenameSuggestion": {
-        "title": "Pack filename may be updated",
-        "content": "Generate a new pack filename?",
-        "line2": "(UUID will also be renewed)"
+        "title": "Is this a new story?",
+        "content": "\"Yes\": it will be added to the library next to the original, with a file name taken from its title and a new identifier (UUID).",
+        "line2": "\"No\": this is the same story, corrected. It keeps its file name and its identifier."
       },
       "help": {
         "cover": {
@@ -310,7 +320,8 @@
           "title": "Diagram and Assets",
           "content": "<p><strong>The diagram represents a story pack</strong>, starting from an entry point and defining how the user can navigate between nodes. Here are a few notable things: <ul><li>The entry point of the story pack / diagram may be either a Cover Node or a Stage Node</li><li>When using Expert Nodes, you can chain Stage Nodes and Action Nodes however you like, but keep in mind the \"golden rule\": a Stage Node can only transition to an Action Node, and an Action Node contains a list of Stage Nodes only.</li><li>You can mix and match expert nodes with simplified nodes if you see fit. The editor got your back and won't let you make invalid links that do not follow the \"golden rule\".</li></ul></p><p><strong>Image assets</strong> must follow a few requirements: <ul><li>Supported formats are BMP (24-bits), PNG** (without alpha layer) and JPEG** (formats marked with asterisks are automatically converted when transferring to the device)</li><li><strong>An image of any size will do</strong>: it is fitted to the screen of the Lunii (320x240) without distortion, with black bands where needed</li><li>Images may use colors, even though some colors may not render accurately due to the screen being behind the plastic cover. Bear in mind that the color of the cover may change, as seen with the recently released Christmas edition.</li></ul></p><p><strong>Audio assets</strong> must follow a few requirements: <ul><li>Supported formats are WAVE (signed 16-bits, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (formats marked with asterisks are automatically converted when transferring to the device)</li><li>For better playback, audio files should include short blanks (around 400 ms for short sounds, a few seconds for long stories) at the beginning and end of file.</li><li>Audio levels should be pretty high. Aim for peak level around -3dB or higher, and mean RMS around -20dB.</li></ul></p>"
         }
-      }
+      },
+      "discard": "The story open in the editor is not saved: your changes will be lost. Open the other story anyway?"
     },
     "library": {
       "removeFromDevice": {
@@ -327,26 +338,28 @@
       },
       "askCleanLeftovers": {
         "title": "A previous transfer was interrupted",
-        "content": "<p>It left incomplete files on the Lunii, which prevent this story pack from being added.</p><p>STUdio can remove these leftovers and start the transfer again. <strong>The other story packs on the Lunii will not be touched.</strong></p>",
+        "content": "<p>It left incomplete files on the Lunii, which prevent this story pack from being added.</p><p>Lunii Stoudio can remove these leftovers and start the transfer again. <strong>The other story packs on the Lunii will not be touched.</strong></p>",
         "clean": "Clean up and start again",
         "cancel": "Cancel"
       },
       "askConfirmConversion": {
-        "title": "Convert story pack?",
-        "content": "<p>A device-compatible instance of this story pack is already in the library, but STUdio cannot check that it was produced from the pack the library holds now — so it may not match.</p><p>Convert that pack again to be sure, or send the existing instance if you know it is the one you want.</p><p>(The converted pack will be stored in the local library)</p>",
-        "contentMismatch": "<p>A device-compatible instance of this story pack is already in the library, but STUdio has checked it: it was not made from the pack the library holds now, so it would not send what you have.</p><p>Convert that pack again, or send the existing instance anyway if that is what you want.</p><p>(The converted pack will be stored in the local library)</p>",
-        "convert": "Convert again",
-        "transfer": "Send the existing one",
-        "cancel": "Cancel"
+        "title": "Which version to send?",
+        "content": "The library holds two versions of this story, and nothing tells whether they are the same. If you changed it in the editor, choose the first one.",
+        "contentMismatch": "The library holds two different versions of this story: the second one was not made from the first. If you changed it in the editor, choose the first one.",
+        "convert": "Send the first",
+        "transfer": "Send the second",
+        "cancel": "Cancel",
+        "convertDetails": "modified {{date}} ({{path}}). It will be converted for the device first, and the converted copy will stay in the library.",
+        "transferDetails": "modified {{date}} ({{path}}). It is ready for the device."
       }
     },
     "quit": {
-      "title": "Quit STUdio?",
-      "content": "If you changed a story in the editor, save it first: otherwise your changes will be lost.",
-      "quit": "Quit",
-      "cancel": "Cancel",
-      "done": "STUdio is stopped.",
-      "closeTab": "You can close this tab. To come back, start STUdio again."
+      "title": "Quit without saving?",
+      "content": "The story open in the editor is not saved. If you quit now, your changes will be lost.",
+      "quit": "Quit without saving",
+      "cancel": "Back to my story",
+      "done": "Lunii Stoudio is stopped.",
+      "closeTab": "You can close this page. To come back, start Lunii Stoudio again."
     },
     "settings": {
       "title": "Settings",
@@ -354,29 +367,29 @@
       "allowEnriched": "Allow enriched binary format (includes metadata): "
     }
   },
-
   "errors": {
     "NO_DEVICE": "No Lunii is plugged in. Connect it with its cable, switch it on, and wait until its content shows up here.",
-    "DEVICE_DISCONNECTED": "The Lunii was unplugged during the operation. Plug it back in and try again: STUdio will offer to clean up what is left of the interrupted transfer.",
+    "DEVICE_DISCONNECTED": "The Lunii was unplugged during the operation. Plug it back in and try again: Lunii Stoudio will offer to clean up what is left of the interrupted transfer.",
     "DEVICE_READ_ONLY": "The computer refuses to write to the Lunii. Eject it, unplug it, plug it back in and try again. If that is not enough, its memory card needs repairing (on Linux: the \"Disks\" tool, \"Repair filesystem\").",
     "NOT_ENOUGH_SPACE": "There is not enough room left on the Lunii. Remove one or more story packs from it (after copying them to the library if you want to keep them), then try again.",
-    "UNSUPPORTED_DEVICE": "STUdio cannot read this version of the Lunii. Nothing was changed on the device.",
+    "UNSUPPORTED_DEVICE": "Lunii Stoudio cannot read this version of the Lunii. Nothing was changed on the device.",
     "PACK_NOT_FOUND": "This story pack is no longer on the Lunii. Unplug the Lunii and plug it back in to refresh the list.",
-    "PACK_INDEX_UNREADABLE": "The list of story packs on the Lunii cannot be read. To be safe, STUdio changed nothing. Unplug the Lunii and plug it back in; if the error comes back, the official Luniistore application can repair it.",
+    "PACK_INDEX_UNREADABLE": "The list of story packs on the Lunii cannot be read. To be safe, Lunii Stoudio changed nothing. Unplug the Lunii and plug it back in; if the error comes back, the official Luniistore application can repair it.",
     "LEFTOVERS": "A previous transfer was interrupted and left incomplete files on the Lunii. Start the transfer again and choose \"Clean up and start again\".",
-    "PACK_INDEX_UNCERTAIN": "An interrupted transfer may have damaged the list of story packs on the Lunii. STUdio leaves it alone so as not to lose them. Copy the content of the Lunii to your computer before doing anything else, then report the issue.",
+    "PACK_INDEX_UNCERTAIN": "An interrupted transfer may have damaged the list of story packs on the Lunii. Lunii Stoudio leaves it alone so as not to lose them. Copy the content of the Lunii to your computer before doing anything else, then report the issue.",
     "FOLDER_IN_USE": "Another story pack on the Lunii already uses the location this one needs. To install this one, remove the other from the Lunii first.",
     "TRANSFER_IN_PROGRESS": "This story pack is already being transferred. Wait until it is done without unplugging the Lunii.",
     "PACK_ALREADY_ON_DEVICE": "This story pack is already on the Lunii. To replace it, remove it from the Lunii first, then try again.",
     "PACK_FILE_MISSING": "The file of this story pack is no longer in the library. It may have been moved or deleted. Reload the page to refresh the list.",
     "PACK_ALREADY_IN_LIBRARY": "This story pack is already in the library: there is nothing to copy.",
-    "PACK_UNREADABLE": "The file of this story pack is damaged or incomplete. Download or export it again, then add it to the library.",
+    "PACK_UNREADABLE": "This file is not a story that Lunii Stoudio can read, or it is damaged. Download or export it again, then add it to the library.",
+    "STORY_INCOMPLETE": "This story is incomplete: in \"{{detail}}\", a sound, an image or a link to what follows is missing. Click \"Edit\" next to the story: the \"To repair\" panel will show what. Save, then try again.",
     "IMAGE_UNREADABLE": "The image of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that image with a JPEG or PNG one, save, then try again.",
     "AUDIO_UNREADABLE": "The sound of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that sound with an MP3, OGG or WAV file, save, then try again.",
     "COMPUTER_DISK_FULL": "The disk of the computer is full. Free some space, then try again.",
     "PERMISSION_DENIED": "The computer denied access to \"{{detail}}\". Check that this file or folder belongs to you and is not open in another program.",
-    "BUSY": "A transfer is in progress. Wait until it is done to quit STUdio, without unplugging the Lunii.",
-    "SERVER_UNREACHABLE": "STUdio no longer responds: it was probably closed. Start it again, then reload this page.",
-    "UNKNOWN": "Try again. If the error comes back, restart STUdio. If it persists, report it: the technical details will be attached."
+    "BUSY": "A transfer is in progress. Wait until it is done to quit Lunii Stoudio, without unplugging the Lunii.",
+    "SERVER_UNREACHABLE": "Lunii Stoudio no longer responds: it was probably closed. Start it again, then reload this page.",
+    "UNKNOWN": "Try again. If the error comes back, restart Lunii Stoudio. If it persists, report it: the technical details will be attached."
   }
 }

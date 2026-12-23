@@ -44,7 +44,7 @@ Vérifier également **l'onglet réseau des outils de développement du navigate
  - Navigateur : [e.g. chrome, safari]
  - Version de Java : [e.g. JDK 11.0.6]
  - Version de Maven : [e.g. 3.6.0]
- - Version de STUdio : [e.g. 0.1.11]
+ - Version de Lunii Stoudio : [e.g. 0.1.11]
 
 **Autre**
 Ajouter toute information ou contexte utile à l'identification et à la résolution du problème.

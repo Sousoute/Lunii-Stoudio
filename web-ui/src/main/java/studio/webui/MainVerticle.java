@@ -173,8 +173,11 @@ public class MainVerticle extends AbstractVerticle {
                 started.fail(listening.cause());
                 return;
             }
+            if (Window.exists()) {
+                Window.quitWithout(System.in, storyTellerService::isTransferring, quit);
+            }
             // Automatically open URL in browser, unless instructed otherwise
-            if (Boolean.parseBoolean(System.getProperty("studio.open", "true"))) {
+            else if (Boolean.parseBoolean(System.getProperty("studio.open", "true"))) {
                 LOGGER.info("Opening URL in default browser...");
                 try {
                     Browser.open(ADDRESS);

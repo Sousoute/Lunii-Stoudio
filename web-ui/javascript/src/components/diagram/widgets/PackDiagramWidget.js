@@ -20,9 +20,11 @@ import MenuNodeModel from "../models/MenuNodeModel";
 import StoryNodeModel from "../models/StoryNodeModel";
 import TrayWidget from "./TrayWidget";
 import TrayItemWidget from "./TrayItemWidget";
+import RepairWidget from "./RepairWidget";
 import Modal from "../../Modal";
 import {setEditorDiagram, setEditorFilename, setDiagramErrors} from "../../../actions";
 import {generateFilename} from "../../../utils/packs";
+import {verifyDiagram} from "../../../utils/verify";
 
 
 class PackDiagramWidget extends React.Component {
@@ -39,11 +41,16 @@ class PackDiagramWidget extends React.Component {
     }
 
     componentDidMount() {
+        this.errorsTimer = setInterval(this.updateErrors, 1000);
         if (this.props.editor) {
             this.setState({
                 editor: this.props.editor
             });
         }
+    }
+
+    componentWillUnmount() {
+        clearInterval(this.errorsTimer);
     }
 
     componentWillReceiveProps(nextProps, nextContext) {
@@ -70,7 +77,8 @@ class PackDiagramWidget extends React.Component {
 
     checkFilename = (e) => {
         this.onInputBlur(e);
-        if (this.props.editor.filename !== generateFilename(this.props.diagramEngine.getModel())) {
+        // Without one, it is taken from the title when the story is saved
+        if (this.props.editor.filename && this.props.editor.filename !== generateFilename(this.props.diagramEngine.getModel())) {
             this.showFilenameSuggestionDialog();
         }
     };
@@ -247,100 +255,8 @@ class PackDiagramWidget extends React.Component {
 
     verifyDiagram = () => {
         const { t } = this.props;
-        console.log('Verifying diagram...');
-        let engine = this.props.diagramEngine;
-        let model = engine.getModel();
-
-        let errors = {};
-        let actionNodesCount = 0;
-
-        // Verify all nodes
-        model.getNodes().forEach(node => {
-            console.log('Verifying node... ' + node.getID());
-            if (node instanceof StageNodeModel || node instanceof CoverNodeModel || node instanceof StoryNodeModel) {
-                if (node.fromPort && Object.keys(node.fromPort.getLinks()).length < 1) {
-                    console.log('Missing link on FROM port: ' + node.fromPort.getName());
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].fromPort = t('editor.verify.errors.fromPort');
-                }
-                if (node.okPort && Object.keys(node.okPort.getLinks()).length !== 1) {
-                    console.log('Missing link on OK port: ' + node.okPort.getName());
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].okPort = t('editor.verify.errors.okPort');
-                }
-                if (!node.getImage() && !node.getAudio()) {
-                    console.log('Missing asset.');
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].assets = t('editor.verify.errors.assets');
-                }
-                // OK and HOME transitions cannot link to the same stage node
-                if ((node.getControls().ok || node.getControls().autoplay) && node.onOk(model)[0] === node) {
-                    console.log('Invalid link on OK port: ' + (node.okPort && node.okPort.getName()));
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].okPort = t('editor.verify.errors.invalidOkPort');
-                }
-                if (node.getControls().home && node.onHome(model)[0] === node) {
-                    console.log('Invalid link on HOME port: ' + (node.homePort && node.homePort.getName()));
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].homePort = t('editor.verify.errors.invalidHomePort');
-                }
-
-            } else if (node instanceof ActionNodeModel) {
-                let optionsIn = node.optionsIn || [];
-                optionsIn = node.randomOptionIn ? optionsIn.concat([node.randomOptionIn]) : optionsIn;
-                if (optionsIn.reduce((acc,optIn) => acc + Object.keys(optIn.getLinks()).length, 0) < 1) {
-                    console.log('Missing link on OPTION IN ports');
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()]['optionsIn'] = t('editor.verify.errors.optionsIn');
-                }
-                node.optionsOut.forEach((out,idx) => {
-                    if (Object.keys(out.getLinks()).length !== 1) {
-                        console.log('Missing link on OPTION #'+(idx+1)+' OUT port: ' + out.getName());
-                        if (!errors[node.getID()]) {
-                            errors[node.getID()] = {};
-                        }
-                        errors[node.getID()]['optionsOut_'+idx] = t('editor.verify.errors.optionsOut', { index: idx+1 });
-                    }
-                });
-                actionNodesCount++;
-            } else if (node instanceof  MenuNodeModel) {
-                if (node.fromPort && Object.keys(node.fromPort.getLinks()).length < 1) {
-                    console.log('Missing link on FROM port: ' + node.fromPort.getName());
-                    if (!errors[node.getID()]) {
-                        errors[node.getID()] = {};
-                    }
-                    errors[node.getID()].fromPort = t('editor.verify.errors.fromPort');
-                }
-                node.optionsOut.forEach((out,idx) => {
-                    if (Object.keys(out.getLinks()).length !== 1) {
-                        console.log('Missing link on OPTION #'+(idx+1)+' OUT port: ' + out.getName());
-                        if (!errors[node.getID()]) {
-                            errors[node.getID()] = {};
-                        }
-                        errors[node.getID()]['optionsOut_'+idx] = t('editor.verify.errors.optionsOut', { index: idx+1 });
-                    }
-                    if (!node.getOptionImage(idx) && !node.getOptionAudio(idx)) {
-                        console.log('Missing option asset.');
-                        if (!errors[node.getID()]) {
-                            errors[node.getID()] = {};
-                        }
-                        errors[node.getID()]['assets_'+idx] = t('editor.verify.errors.optionAssets', { index: idx+1 });
-                    }
-                });
-            }
-        });
+        const model = this.props.diagramEngine.getModel();
+        const errors = verifyDiagram(model, t);
 
         // Update highlighted errors
         this.props.setDiagramErrors(errors);
@@ -349,13 +265,42 @@ class PackDiagramWidget extends React.Component {
         let errorCount = Object.keys(errors).length;
         if (errorCount > 0) {
             toast.error(t('toasts.editor.verifyDiagramErrors', {count: errorCount}));
+        } else if (model.nightModeAvailable && !model.getNodes().some(node => node.getType() === 'action')) {
+            toast.error(t('toasts.editor.verifyDiagramNightModeNoActionNodes'));
         } else {
-            if (model.nightModeAvailable && actionNodesCount === 0) {
-                toast.error(t('toasts.editor.verifyDiagramNightModeNoActionNodes'));
-            } else {
-                toast.success(t('toasts.editor.verifyDiagramOK'));
+            toast.success(t('toasts.editor.verifyDiagramOK'));
+        }
+    };
+
+    /** While there is something to repair, what is repaired leaves the list by itself. */
+    updateErrors = () => {
+        const model = this.props.diagramEngine.getModel();
+        if (!model || Object.keys(this.props.editor.errors).length === 0) {
+            return;
+        }
+        const { t } = this.props;
+        const errors = verifyDiagram(model, t);
+        if (JSON.stringify(errors) !== JSON.stringify(this.props.editor.errors)) {
+            this.props.setDiagramErrors(errors);
+            if (Object.keys(errors).length === 0) {
+                toast.success(t('toasts.editor.allRepaired'));
             }
         }
+    };
+
+    /** Brings a node to the middle of the canvas, selected. */
+    showNode = (node) => {
+        const engine = this.props.diagramEngine;
+        const model = engine.getModel();
+        const canvas = engine.getCanvas().getBoundingClientRect();
+        model.clearSelection();
+        node.setSelected(true);
+        model.setZoomLevel(100);
+        model.setOffset(
+            canvas.width / 2 - node.getX() - (node.width || 200) / 2,
+            canvas.height / 2 - node.getY() - (node.height || 150) / 2
+        );
+        engine.repaintCanvas();
     };
 
     showHelpDialog = (helpId) => {
@@ -464,6 +409,7 @@ class PackDiagramWidget extends React.Component {
                      onDrop={this.onDropNode}
                      onDragOver={event => { event.preventDefault(); }}>
                     <CanvasWidget className={`storm-diagrams-canvas ${this.state.displayForwardWorkflow ? '' : 'hide-forward-workflow'} ${this.state.displayReturningWorkflow ? '' : 'hide-returning-workflow'}`} engine={this.props.diagramEngine}/>
+                    <RepairWidget model={this.props.diagramEngine.getModel()} errors={this.props.editor.errors} onShow={this.showNode}/>
                     {/* Tools */}
                     <div className="toolbelt">
                         <div className="tool"><span title={t('editor.tools.zoom')} className="btn btn-default glyphicon glyphicon-fullscreen" onClick={this.zoomToFit}/></div>

@@ -20,7 +20,9 @@ export function sortPacks(packs) {
 }
 
 export function generateFilename(model) {
-    return model.title.replace(/ /g, '_') + '-' + model.getEntryPoint().getUuid() + '-v' + model.version + '.zip';
+    // Without what one system or another does not accept in a file name
+    // eslint-disable-next-line no-control-regex
+    return model.title.replace(/[ \\/:*?"<>|\u0000-\u001f]/g, '_') + '-' + model.getEntryPoint().getUuid() + '-v' + model.version + '.zip';
 }
 
 

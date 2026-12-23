@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import studio.webui.Studio.Port;
 
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -30,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-@DisplayName("Starting STUdio from an icon, and quitting it from its page")
+@DisplayName("Starting Lunii Stoudio from an icon, and quitting it from its page")
 class StudioTest {
 
     private final Map<String, String> previousProperties = new HashMap<>();
@@ -87,7 +90,7 @@ class StudioTest {
     }
 
     @Test
-    @DisplayName("STUdio recognises itself, and refuses to start twice")
+    @DisplayName("Lunii Stoudio recognises itself, and refuses to start twice")
     void itself() throws Exception {
         deploy();
 
@@ -124,6 +127,21 @@ class StudioTest {
         assertInstanceOf(String.class, new JsonObject(infos).getValue("version"), infos);
     }
 
+    @Test
+    @DisplayName("without its window, it quits, but not in the middle of a transfer")
+    void windowGone() throws Exception {
+        AtomicBoolean transferring = new AtomicBoolean(true);
+        PipedOutputStream window = new PipedOutputStream();
+        Window.quitWithout(new PipedInputStream(window), transferring::get, quits::release);
+        assertFalse(quits.tryAcquire(200, TimeUnit.MILLISECONDS), "the window is there");
+
+        window.close();
+        assertFalse(quits.tryAcquire(1, TimeUnit.SECONDS), "a transfer is under way");
+
+        transferring.set(false);
+        assertTrue(quits.tryAcquire(5, TimeUnit.SECONDS));
+    }
+
     private int askToQuit(String origin) throws Exception {
         // Not HttpURLConnection, which silently drops the Origin header
         return client().send(HttpRequest.newBuilder(URI.create(MainVerticle.ADDRESS + "/api/quit"))
@@ -136,7 +154,7 @@ class StudioTest {
     }
 
     private void deploy() throws Exception {
-        assumeTrue(Studio.whoHolds(MainVerticle.LISTEN_PORT) == Port.FREE, "STUdio only knows one port");
+        assumeTrue(Studio.whoHolds(MainVerticle.LISTEN_PORT) == Port.FREE, "Lunii Stoudio only knows one port");
         deployOn(vertx);
     }
 

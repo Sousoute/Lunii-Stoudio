@@ -1,0 +1,10 @@
+{
+  "name": "studio",
+  "productName": "Lunii Stoudio",
+  "version": "0.0.0",
+  "description": "The window Lunii Stoudio is shown in, on Linux",
+  "license": "MPL-2.0",
+  "private": true,
+  "main": "main.js",
+  "desktopName": "studio.desktop"
+}

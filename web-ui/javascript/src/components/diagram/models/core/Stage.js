@@ -17,11 +17,14 @@ class Stage {
             pause: false,
             autoplay: false
         };
+        // What the story names and does not hold, when it was opened damaged: `image`, `audio`
+        this.lost = {};
     }
 
     clone() {
         let clone = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         clone.controls = Object.assign({}, this.controls);
+        clone.lost = Object.assign({}, this.lost);
         return clone;
     };
 

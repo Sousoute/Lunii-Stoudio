@@ -36,6 +36,8 @@ import java.util.zip.ZipFile;
 
 public class ArchiveStoryPackReader {
 
+    private static final String ASSETS_FOLDER = "assets/";
+
     private static final Logger LOGGER = Logger.getLogger(ArchiveStoryPackReader.class.getName());
 
     /**
@@ -91,11 +93,33 @@ public class ArchiveStoryPackReader {
     }
 
     private static boolean isStoryDescriptor(ZipEntry entry) {
-        return !entry.isDirectory() && entry.getName().equalsIgnoreCase("story.json");
+        return !entry.isDirectory() && isAt(path(entry), "story.json");
     }
 
     private static boolean isThumbnail(ZipEntry entry) {
-        return !entry.isDirectory() && entry.getName().equalsIgnoreCase("thumbnail.png");
+        return !entry.isDirectory() && isAt(path(entry), "thumbnail.png");
+    }
+
+    /** At the root, or in the folder people compressed instead of its content. */
+    private static boolean isAt(String path, String name) {
+        String lowerCasePath = path.toLowerCase(Locale.ROOT);
+        // The copies macOS adds to archives, which hold something else under the same names
+        return !lowerCasePath.startsWith("__macosx/")
+                && (lowerCasePath.equals(name) || lowerCasePath.endsWith("/" + name));
+    }
+
+    /** The name of an asset, or nothing if this entry is not one. */
+    private static Optional<String> assetName(ZipEntry entry) {
+        String path = path(entry);
+        int folder = path.startsWith(ASSETS_FOLDER) ? 0 : path.indexOf("/" + ASSETS_FOLDER) + 1;
+        return entry.isDirectory() || path.startsWith("__MACOSX/") || !path.startsWith(ASSETS_FOLDER, folder)
+                ? Optional.empty()
+                : Optional.of(path.substring(folder + ASSETS_FOLDER.length()));
+    }
+
+    /** Some Windows tools separate folders their own way. */
+    private static String path(ZipEntry entry) {
+        return entry.getName().replace('\\', '/');
     }
 
     private void readMetadataEntry(ZipEntry entry, InputStream content, StoryPackMetadata metadata) throws IOException {
@@ -143,6 +167,13 @@ public class ArchiveStoryPackReader {
         }
     }
 
+    private static String nodeName(JsonObject node) {
+        return Optional.ofNullable(node.get("name")).filter(JsonElement::isJsonPrimitive).map(JsonElement::getAsString)
+                // Those the editor makes several nodes of, under a single name
+                .map(name -> name.replaceFirst("\\.(question|options|story)(action|stage)$", ""))
+                .orElseGet(() -> (node.has("uuid") ? node.get("uuid") : node.get("id")).getAsString());
+    }
+
     /** Always UTF-8, which is what JSON is, whatever the machine's own encoding. */
     private static JsonObject parseJson(InputStream content) {
         return JsonParser.parseReader(new InputStreamReader(content, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -162,7 +193,10 @@ public class ArchiveStoryPackReader {
         // Keep stage nodes in the order they appear
         LinkedHashMap<String, StageNode> stageNodes = new LinkedHashMap<>();
         // Keep asset name to stage nodes map
-        Map<String, List<StageNode>> assetToStageNodes = new HashMap<>();
+        // Some tools do not write the same case in the descriptor and in the archive
+        Map<String, List<StageNode>> assetToStageNodes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        // And the name of the first of these stage nodes, to tell where one is missing
+        Map<String, String> assetToNodeName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         // Keep first node
         StageNode squareOne = null;
         // Enriched pack metadata
@@ -173,7 +207,7 @@ public class ArchiveStoryPackReader {
         ZipArchiveEntry entry;
         while((entry = zis.getNextEntry()) != null) {
             // Story descriptor file: story.json
-            if (!entry.isDirectory() && entry.getName().equalsIgnoreCase("story.json")) {
+            if (isStoryDescriptor(entry)) {
                 JsonObject root = parseJson(zis);
 
                 // Read metadata
@@ -209,11 +243,17 @@ public class ArchiveStoryPackReader {
                     Transition okTransition = null;
                     if (node.get("okTransition") != null && node.get("okTransition").isJsonObject()) {
                         ActionNode actionNode = actionNodes.get(node.getAsJsonObject("okTransition").get("actionNode").getAsString());
+                        if (actionNode == null) {
+                            throw new IncompleteStoryException(nodeName(node));
+                        }
                         okTransition = new Transition(actionNode, node.getAsJsonObject("okTransition").get("optionIndex").getAsShort());
                     }
                     Transition homeTransition = null;
                     if (node.get("homeTransition") != null && node.get("homeTransition").isJsonObject()) {
                         ActionNode actionNode = actionNodes.get(node.getAsJsonObject("homeTransition").get("actionNode").getAsString());
+                        if (actionNode == null) {
+                            throw new IncompleteStoryException(nodeName(node));
+                        }
                         homeTransition = new Transition(actionNode, node.getAsJsonObject("homeTransition").get("optionIndex").getAsShort());
                     }
                     JsonObject controlSettings = node.getAsJsonObject("controlSettings");
@@ -246,12 +286,14 @@ public class ArchiveStoryPackReader {
                         List<StageNode> atsn = assetToStageNodes.getOrDefault(imageAssetName, new ArrayList<>());
                         atsn.add(stageNode);
                         assetToStageNodes.put(imageAssetName, atsn);
+                        assetToNodeName.putIfAbsent(imageAssetName, nodeName(node));
                     }
                     if (node.get("audio") != null && !node.get("audio").isJsonNull()) {
                         String audioAssetName = node.get("audio").getAsString();
                         List<StageNode> atsn = assetToStageNodes.getOrDefault(audioAssetName, new ArrayList<>());
                         atsn.add(stageNode);
                         assetToStageNodes.put(audioAssetName, atsn);
+                        assetToNodeName.putIfAbsent(audioAssetName, nodeName(node));
                     }
 
                     stageNodes.put(uuid, stageNode);
@@ -265,17 +307,27 @@ public class ArchiveStoryPackReader {
                     List<StageNode> options = new ArrayList<>();
                     Iterator<JsonElement> optionsIter = node.getAsJsonArray("options").iterator();
                     while (optionsIter.hasNext()) {
-                        String stageUuid = validUuid(optionsIter.next().getAsString());
-                        options.add(stageNodes.get(stageUuid));
+                        JsonElement option = optionsIter.next();
+                        StageNode stageNode = option.isJsonNull() ? null : stageNodes.get(validUuid(option.getAsString()));
+                        if (stageNode == null) {
+                            throw new IncompleteStoryException(nodeName(node));
+                        }
+                        options.add(stageNode);
                     }
                     actionNode.setOptions(options);
                 }
 
             }
             // Separate asset files
-            else if (!entry.isDirectory() && entry.getName().startsWith("assets/")) {
-                assets.put(entry.getName().substring("assets/".length()), IOUtils.toByteArray(zis));
+            else if (assetName(entry).isPresent()) {
+                assets.put(assetName(entry).get(), IOUtils.toByteArray(zis));
             }
+        }
+
+        // A scene without its sound would be converted, and silent on the device, without a word
+        assets.keySet().forEach(assetToNodeName::remove);
+        if (!assetToNodeName.isEmpty()) {
+            throw new IncompleteStoryException(assetToNodeName.values().iterator().next());
         }
 
         // Update assets in stage nodes

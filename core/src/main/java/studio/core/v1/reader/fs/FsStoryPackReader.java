@@ -62,6 +62,21 @@ public class FsStoryPackReader {
     }
 
     public StoryPack read(Path inputFolder) throws IOException {
+        return read(inputFolder, false);
+    }
+
+    /**
+     * Reads what can be read of a pack that is damaged, so that it can be repaired.
+     *
+     * <p>An image or a sound that is missing keeps its place, without data; an option that leads
+     * nowhere is {@code null}. Such a pack is for the editor, see {@code ArchiveStoryPackWriter}, and
+     * must not be sent to a device.
+     */
+    public StoryPack readDamaged(Path inputFolder) throws IOException {
+        return read(inputFolder, true);
+    }
+
+    private StoryPack read(Path inputFolder, boolean damaged) throws IOException {
         TreeMap<Integer, StageNode> stageNodes = new TreeMap<>();                   // Keep stage nodes
         TreeMap<Integer, Integer> actionNodesOptionsCount = new TreeMap<>();        // Keep action nodes' options count
         TreeMap<Integer, List<Transition>> transitionsWithAction = new TreeMap<>(); // Transitions must be updated with the actual ActionNode
@@ -78,12 +93,12 @@ public class FsStoryPackReader {
         // We keep a backward-compatibility with packs in library ciphered for v2
 
         // Assets are cleartext if file '.cleartext' exists
-        boolean isCleartext = isCleartext(inputFolder, true);
+        boolean isCleartext = isCleartext(inputFolder, !damaged || new File(packFolder, IMAGE_INDEX_FILENAME).exists());
 
         // Load ri, si and li files
-        byte[] riContent = readCipheredFile(new File(packFolder, IMAGE_INDEX_FILENAME).toPath(), isCleartext);
-        byte[] siContent = readCipheredFile(new File(packFolder, SOUND_INDEX_FILENAME).toPath(), isCleartext);
-        byte[] liContent = readCipheredFile(new File(packFolder, LIST_INDEX_FILENAME).toPath(), isCleartext);
+        byte[] riContent = readIndex(new File(packFolder, IMAGE_INDEX_FILENAME).toPath(), isCleartext, damaged);
+        byte[] siContent = readIndex(new File(packFolder, SOUND_INDEX_FILENAME).toPath(), isCleartext, damaged);
+        byte[] liContent = readIndex(new File(packFolder, LIST_INDEX_FILENAME).toPath(), isCleartext, damaged);
 
         // Open 'ni' file
         FileInputStream niFis = new FileInputStream(new File(packFolder, NODE_INDEX_FILENAME));
@@ -108,7 +123,12 @@ public class FsStoryPackReader {
 
         // Read stage nodes
         for (int i=0; i<stageNodesCount; i++) {
-            bb = ByteBuffer.wrap(niDis.readNBytes(nodeSize)).order(ByteOrder.LITTLE_ENDIAN);
+            byte[] nodeContent = niDis.readNBytes(nodeSize);
+            if (damaged && nodeContent.length < nodeSize) {
+                // The end of the file is missing
+                break;
+            }
+            bb = ByteBuffer.wrap(nodeContent).order(ByteOrder.LITTLE_ENDIAN);
             int imageAssetIndexInRI = bb.getInt();
             int soundAssetIndexInSI = bb.getInt();
             int okTransitionActionNodeIndexInLI = bb.getInt();
@@ -152,7 +172,7 @@ public class FsStoryPackReader {
                 byte[] imagePath = Arrays.copyOfRange(riContent, imageAssetIndexInRI*12, imageAssetIndexInRI*12+12);   // Each entry takes 12 bytes
                 String path = new String(imagePath, StandardCharsets.UTF_8);
                 // Read image file
-                byte[] rfContent = readCipheredFile(new File(packFolder, IMAGE_FOLDER+path.replaceAll("\\\\", "/")).toPath(), isCleartext);
+                byte[] rfContent = readAsset(packFolder, IMAGE_FOLDER, path, isCleartext, damaged);
                 image = new ImageAsset("image/bmp", rfContent, path);
             }
             AudioAsset audio = null;
@@ -161,7 +181,7 @@ public class FsStoryPackReader {
                 byte[] audioPath = Arrays.copyOfRange(siContent, soundAssetIndexInSI*12, soundAssetIndexInSI*12+12);    // Each entry takes 12 bytes
                 String path = new String(audioPath, StandardCharsets.UTF_8);
                 // Read audio file
-                byte[] sfContent = readCipheredFile(new File(packFolder, SOUND_FOLDER+path.replaceAll("\\\\", "/")).toPath(), isCleartext);
+                byte[] sfContent = readAsset(packFolder, SOUND_FOLDER, path, isCleartext, damaged);
                 audio = new AudioAsset("audio/mpeg", sfContent, path);
             }
 
@@ -192,9 +212,13 @@ public class FsStoryPackReader {
             Integer offset = actionCount.getKey();
             Integer count = actionCount.getValue();
             List<StageNode> options = new ArrayList<>(count);
-            liBb.position(offset*4);    // Each entry takes 4 bytes
+            if (!damaged || offset*4 <= liBb.limit()) {
+                liBb.position(offset*4);    // Each entry takes 4 bytes
+            } else {
+                liBb.position(liBb.limit());
+            }
             for (int i=0; i<count; i++) {
-                int stageNodeIndex = liBb.getInt();
+                int stageNodeIndex = damaged && liBb.remaining() < 4 ? -1 : liBb.getInt();
                 options.add(stageNodes.get(stageNodeIndex));
             }
             // Update action on transitions referencing this sector
@@ -225,6 +249,20 @@ public class FsStoryPackReader {
         }
         
         return isCleartext;
+    }
+
+    private byte[] readIndex(Path path, boolean isCleartext, boolean damaged) throws IOException {
+        return damaged && !Files.exists(path) ? new byte[0] : readCipheredFile(path, isCleartext);
+    }
+
+    /** @return the content of an image or a sound, {@code null} if it is missing from a damaged pack */
+    private byte[] readAsset(File packFolder, String assetsFolder, String path, boolean isCleartext, boolean damaged) throws IOException {
+        if (damaged && path.indexOf('\0') != -1) {
+            // Not in the index
+            return null;
+        }
+        Path file = new File(packFolder, assetsFolder+path.replaceAll("\\\\", "/")).toPath();
+        return damaged && (!Files.exists(file) || Files.size(file) == 0) ? null : readCipheredFile(file, isCleartext);
     }
 
     private byte[] readCipheredFile(Path path, boolean isCleartext) throws IOException {

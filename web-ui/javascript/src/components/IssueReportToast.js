@@ -53,7 +53,7 @@ __ISSUE_LOG
  - Browser: __BROWSER
  - Java version: [e.g. JDK 11.0.6]
  - Maven version: [e.g. 3.6.0]
- - STUdio application version: __APP_VERSION
+ - Lunii Stoudio application version: __APP_VERSION
 
 **Additional context**
 Add any other context about the problem here.
@@ -100,7 +100,7 @@ __ISSUE_LOG
  - Navigateur : __BROWSER
  - Version de Java : [e.g. JDK 11.0.6]
  - Version de Maven : [e.g. 3.6.0]
- - Version de STUdio : __APP_VERSION
+ - Version de Lunii Stoudio : __APP_VERSION
 
 **Autre**
 Ajouter toute information ou contexte utile à l'identification et à la résolution du problème.

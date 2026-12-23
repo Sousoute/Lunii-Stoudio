@@ -294,3 +294,11 @@
     outline: 3px dashed #282c34;
     outline-offset: -4px;
 }
+.pack-versions {
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.pack-versions li {
+    margin-bottom: 8px;
+}

@@ -24,9 +24,12 @@ import java.util.Locale;
 /**
  * Starts the application when nobody is looking at a terminal: from an icon, a menu, a file manager.
  *
- * <p>Started that way, STUdio stays in the background once its page is closed, and starting it again
- * is how people get the page back. The port being taken is therefore not a failure when it is STUdio
+ * <p>Started that way, Lunii Stoudio stays in the background once its page is closed, and starting it again
+ * is how people get the page back. The port being taken is therefore not a failure when it is Lunii Stoudio
  * that holds it. When it is another program, saying so on the standard error would tell no one.
+ *
+ * <p>With a window of its own (see {@link Window}), it stops with that window instead, and the window
+ * is what deals with an instance already there.
  */
 public final class Studio extends Launcher {
 
@@ -38,18 +41,22 @@ public final class Studio extends Launcher {
     public static void main(String[] args) {
         switch (whoHolds(MainVerticle.LISTEN_PORT)) {
             case STUDIO:
+                if (Window.exists()) {
+                    Window.tell(inTheirLanguage("Lunii Stoudio est déjà ouvert.", "Lunii Stoudio is already running."));
+                    System.exit(1);
+                }
                 try {
                     Browser.open(MainVerticle.ADDRESS);
                 } catch (IOException noBrowser) {
-                    tell("STUdio est déjà ouvert. Son adresse, à taper dans votre navigateur : " + MainVerticle.ADDRESS,
-                            "STUdio is already running. Its address, to type in your browser: " + MainVerticle.ADDRESS);
+                    tell("Lunii Stoudio est déjà ouvert. Son adresse, à taper dans votre navigateur : " + MainVerticle.ADDRESS,
+                            "Lunii Stoudio is already running. Its address, to type in your browser: " + MainVerticle.ADDRESS);
                 }
                 break;
             case ANOTHER_PROGRAM:
-                tell("STUdio ne peut pas démarrer : un autre programme utilise déjà le port " + MainVerticle.LISTEN_PORT
-                                + " de cet ordinateur.\nFermez ce programme (ou redémarrez l'ordinateur), puis relancez STUdio.",
-                        "STUdio cannot start: another program already uses port " + MainVerticle.LISTEN_PORT
-                                + " on this computer.\nClose that program (or restart the computer), then start STUdio again.");
+                tell("Lunii Stoudio ne peut pas démarrer : un autre programme utilise déjà le port " + MainVerticle.LISTEN_PORT
+                                + " de cet ordinateur.\nFermez ce programme (ou redémarrez l'ordinateur), puis relancez Lunii Stoudio.",
+                        "Lunii Stoudio cannot start: another program already uses port " + MainVerticle.LISTEN_PORT
+                                + " on this computer.\nClose that program (or restart the computer), then start Lunii Stoudio again.");
                 System.exit(1);
                 break;
             default:
@@ -60,8 +67,8 @@ public final class Studio extends Launcher {
     @Override
     public void handleDeployFailed(Vertx vertx, String mainVerticle, DeploymentOptions options, Throwable cause) {
         String log = Paths.get("studio-latest.log").toAbsolutePath().toString();
-        tell("STUdio n'a pas pu démarrer :\n" + cause.getMessage() + "\n\nLes détails sont dans le fichier " + log,
-                "STUdio could not start:\n" + cause.getMessage() + "\n\nThe details are in the file " + log);
+        tell("Lunii Stoudio n'a pas pu démarrer :\n" + cause.getMessage() + "\n\nLes détails sont dans le fichier " + log,
+                "Lunii Stoudio could not start:\n" + cause.getMessage() + "\n\nThe details are in the file " + log);
         super.handleDeployFailed(vertx, mainVerticle, options, cause);
     }
 
@@ -92,11 +99,19 @@ public final class Studio extends Launcher {
         }
     }
 
+    private static String inTheirLanguage(String french, String english) {
+        return "fr".equals(Locale.getDefault().getLanguage()) ? french : english;
+    }
+
     private static void tell(String french, String english) {
-        String message = "fr".equals(Locale.getDefault().getLanguage()) ? french : english;
+        String message = inTheirLanguage(french, english);
         System.err.println(message);
+        if (Window.exists()) {
+            Window.tell(message);
+            return;
+        }
         try {
-            JOptionPane.showMessageDialog(null, message, "STUdio", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(null, message, "Lunii Stoudio", JOptionPane.ERROR_MESSAGE);
         } catch (RuntimeException | LinkageError noScreen) {
             // Started without a screen: there is a terminal, or a log, and the message is in it
         }
