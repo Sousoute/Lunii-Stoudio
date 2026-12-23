@@ -25,6 +25,9 @@
     </modules>
 
     <properties>
+        <!-- Without it the sources are read with the encoding of the machine that builds, and accents
+             come out wrong on Windows -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Test-only tooling. Pinned so that a build is reproducible whatever Maven version
              the developer or the CI runner happens to use (the default Surefire bound by the
              Maven super-POM varies across Maven releases, and versions below 2.22 cannot run
