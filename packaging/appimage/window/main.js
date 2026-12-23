@@ -185,7 +185,7 @@ function createWindow() {
         minHeight: 600,
         title: "Lunii Stoudio",
         icon: ICON,
-        backgroundColor: "#ffffff",
+        backgroundColor: "#2b2a6b",
         webPreferences: {
             preload: path.join(__dirname, "preload.js"),
             contextIsolation: true,
@@ -203,7 +203,9 @@ function createWindow() {
     window.setMenuBarVisibility(false);
 
     const page = window.webContents;
-    page.session.setPermissionRequestHandler((_, permission, answer) => answer(false));
+    // The microphone, to record a story, and nothing else: neither the camera nor anyone else's page
+    page.session.setPermissionRequestHandler((_, permission, answer, { requestingUrl, mediaTypes = [] }) => answer(
+        permission === "media" && new URL(requestingUrl).origin === SITE && mediaTypes.every(type => type === "audio")));
     // Links go to the browser, and the window stays on Lunii Stoudio whatever is dropped on it
     page.setWindowOpenHandler(({ url }) => {
         if (/^https?:\/\//.test(url)) {

@@ -16,6 +16,9 @@ public class StoryPackMetadata {
     private byte[] thumbnail;
     private Integer sectorSize;
     private boolean nightModeAvailable = false;
+    /** How many stories it tells, and how many images, sounds and links it lacks. Only archives tell. */
+    private Integer storyCount;
+    private Integer missingCount;
 
     public StoryPackMetadata() {
     }
@@ -97,5 +100,21 @@ public class StoryPackMetadata {
 
     public void setNightModeAvailable(boolean nightModeAvailable) {
         this.nightModeAvailable = nightModeAvailable;
+    }
+
+    public Integer getStoryCount() {
+        return storyCount;
+    }
+
+    public void setStoryCount(Integer storyCount) {
+        this.storyCount = storyCount;
+    }
+
+    public Integer getMissingCount() {
+        return missingCount;
+    }
+
+    public void setMissingCount(Integer missingCount) {
+        this.missingCount = missingCount;
     }
 }

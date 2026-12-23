@@ -1,23 +1,21 @@
-### Lunii Stoudio 1.1.1
+### Lunii Stoudio 1.2
 
-STUdio s'appelle désormais Lunii Stoudio.
+**Tout l'affichage est nouveau.** Vos histoires apparaissent avec leur couverture, et tout se fait en cliquant ou en glissant.
 
-- **Les grosses histoires s'ouvrent bien plus vite** qu'avec la 1.1, qui semblait bloquée.
-- **Sous Linux, l'application a sa propre fenêtre** : plus besoin de navigateur. Pour quitter, fermez-la.
-- **Toutes les histoires se modifient**, y compris celles copiées depuis la Lunii.
-- **Les histoires abîmées s'ouvrent aussi** : le panneau « À réparer » montre ce qui manque.
-- Une histoire incomplète n'est plus envoyée sur la Lunii sans avertissement.
+- **Modifier une histoire est plus simple** : vous voyez les images entre lesquelles l'enfant choisit. Cliquez sur l'une d'elles pour changer son image ou ses sons.
+- **Vous pouvez vous enregistrer au micro**, directement dans l'application.
+- **Tout s'enregistre tout seul**, et « Annuler » revient en arrière.
+- **Certaines histoires bloquaient l'application** au chargement : elles s'ouvrent maintenant.
 
 Avant votre premier transfert avec cette version, copiez le contenu de votre Lunii sur l'ordinateur.
 
 -----
 
-STUdio is now named Lunii Stoudio.
+**Everything looks new.** Your stories show up with their cover, and everything is done by clicking or dragging.
 
-- **Large stories open much faster** than with 1.1, which seemed stuck.
-- **On Linux, the application has its own window**: no browser needed. To quit, close it.
-- **Every story can be edited**, including those copied from the Lunii.
-- **Damaged stories open too**: the "To repair" panel shows what is missing.
-- An incomplete story is no longer sent to the Lunii without a warning.
+- **Editing a story is simpler**: you see the images the child chooses from. Click one to change its image or its sounds.
+- **You can record yourself**, right in the application.
+- **Everything is saved by itself**, and "Undo" goes back.
+- **Some stories made the application hang** while loading: they now open.
 
 Before your first transfer with this version, copy the content of your Lunii to your computer.

@@ -901,6 +901,8 @@ public class LibraryService {
         Optional.ofNullable(pack.getMetadata().getTitle()).ifPresent(title -> json.put("title", title));
         Optional.ofNullable(pack.getMetadata().getDescription()).ifPresent(desc -> json.put("description", desc));
         Optional.ofNullable(pack.getMetadata().getThumbnail()).ifPresent(thumb -> json.put("image", "data:image/png;base64," + Base64.getEncoder().encodeToString(thumb)));
+        Optional.ofNullable(pack.getMetadata().getStoryCount()).ifPresent(count -> json.put("stories", count));
+        Optional.ofNullable(pack.getMetadata().getMissingCount()).ifPresent(count -> json.put("missing", count));
         Optional.ofNullable(pack.getMetadata().getSectorSize()).ifPresent(size -> json.put("sectorSize", size));
         return databaseMetadataService.getPackMetadata(pack.getMetadata().getUuid())
                 .map(metadata -> json

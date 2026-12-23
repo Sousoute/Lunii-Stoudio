@@ -180,13 +180,13 @@ export async function writeToArchive(diagramModel) {
                     let okTarget = (node.optionsOut[idx] && node.optionsOut[idx].getLinks() && Object.values(node.optionsOut[idx].getLinks()).length > 0) ? Object.values(node.optionsOut[idx].getLinks())[0].getForwardTargetPort() : null;
                     // Home transition goes back to the incoming node or to the pack selection
                     let homeTarget = null;
-                    let fromLinks = Object.values(node.fromPort.getLinks());
-                    if (fromLinks.length !== 1) {
+                    let incomingLink = node.getIncomingLink();
+                    if (!incomingLink) {
                         // TODO If we cannot determine the incoming node, use default behaviour of going back to pack selection
                         // TODO Add link constraint to limit fromPort to only 1 parent ???
                         homeTarget = null;
                     } else {
-                        let incomingNodeSource = fromLinks[0].getForwardSourcePort();
+                        let incomingNodeSource = incomingLink.getForwardSourcePort();
                         let incomingNode = incomingNodeSource.getParent();
                         if (incomingNode.squareOne) {
                             // If incoming node is pack selection, there is no action node to point to, just use default behaviour of going back to pack selection

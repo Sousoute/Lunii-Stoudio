@@ -6,8 +6,6 @@
 
 import React from 'react';
 import {connect} from "react-redux";
-import { toast } from 'react-toastify';
-import {withTranslation} from "react-i18next";
 import createEngine, { DefaultDiagramState } from '@projectstorm/react-diagrams';
 
 import StageNodeFactory from "./factories/StageNodeFactory";
@@ -19,24 +17,12 @@ import StudioLinkFactory from "./factories/StudioLinkFactory";
 import StudioLinkLayerFactory from "./factories/StudioLinkLayerFactory";
 import ActionPortFactory from "./factories/ActionPortFactory";
 import StagePortFactory from "./factories/StagePortFactory";
-import PackDiagramModel from "./models/PackDiagramModel";
 import PackDiagramWidget from "./widgets/PackDiagramWidget";
 import FixedZoomCanvasAction from "./actions/FixedZoomCanvasAction";
-import IssueReportToast from "../IssueReportToast";
-import Modal from "../Modal";
-import {generateFilename} from "../../utils/packs";
-import {markSaved} from "../../utils/unsaved";
-import {writeToArchive} from "../../utils/writer";
-import {
-    actionLoadPackInEditor,
-    actionUploadToLibrary,
-    setEditorDiagram,
-    setEditorFilename
-} from "../../actions";
-
 import './PackEditor.css';
 
 
+/** The diagram of a story, with everything it is made of. It is saved by what shows it (see StoryEditor). */
 class PackEditor extends React.Component {
 
     constructor(props) {
@@ -68,8 +54,7 @@ class PackEditor extends React.Component {
 
         this.state = {
             engine,
-            diagram: null,
-            showSaveConfirmDialog: false
+            diagram: null
         };
     }
 
@@ -95,164 +80,17 @@ class PackEditor extends React.Component {
         }
     }
 
-    /** A story starts somewhere: without that, it has no identifier and cannot be saved. */
-    hasEntryPoint = () => {
-        const { t } = this.props;
-        if (this.state.engine.getModel().getEntryPoint()) {
-            return true;
-        }
-        toast.error(t('toasts.editor.noEntryPoint'), { autoClose: false });
-        return false;
-    };
-
-    savePackToLibrary = () => {
-        if (!this.hasEntryPoint()) {
-            return;
-        }
-        // Pack path is either stored (when open from library) or generated
-        let path = this.props.editor.filename || generateFilename(this.state.engine.getModel());
-        // Confirmation dialog if pack already in library
-        if (this.props.library.packs.some(group => group.packs.some(pack => pack.path === path))) {
-            this.showSaveConfirmDialog();
-        } else {
-            this.doSavePackToLibrary();
-        }
-    };
-
-    doSavePackToLibrary = () => {
-        const { t } = this.props;
-        const model = this.state.engine.getModel();
-        // Pack path is either stored (when open from library) or generated
-        let uuid = model.getEntryPoint().getUuid();
-        let path = this.props.editor.filename || generateFilename(model);
-        // Always hide confirmation dialog
-        this.dismissSaveConfirmDialog();
-        // Show toast
-        let toastId = toast(t('toasts.editor.saving'), { autoClose: false });
-        writeToArchive(model)
-            .then(blob => this.props.uploadPackToLibrary(uuid, path, blob))
-            .then(saved => {
-                if (saved) {
-                    markSaved(model);
-                    // The next time, it is the same story
-                    this.props.setEditorFilename(path);
-                    toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.saved'), autoClose: 5000});
-                } else {
-                    // The reason has been given by the upload
-                    toast.dismiss(toastId);
-                }
-            })
-            .catch(e => {
-                console.error('failed to save story pack to library', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.savingFailed')}</>} error={e} />, autoClose: false });
-            });
-    };
-
-    clear = () => {
-        let model = new PackDiagramModel();
-
-        this.props.setEditorDiagram(model);
-    };
-
-    exportPack = () => {
-        const { t } = this.props;
-        if (!this.hasEntryPoint()) {
-            return;
-        }
-        let toastId = toast(t('toasts.editor.exporting'), { autoClose: false });
-        writeToArchive(this.state.engine.getModel())
-            .then(blob => {
-                toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.exported'), autoClose: 5000});
-                var a = document.getElementById('download');
-                a.href = URL.createObjectURL(blob);
-                a.download = this.props.editor.filename || generateFilename(this.state.engine.getModel());
-                a.click();
-                URL.revokeObjectURL(a.href);
-            })
-            .catch(e => {
-                console.error('failed to export story pack', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.exportingFailed')}</>} error={e} />, autoClose: false });
-            });
-    };
-
-    showImportFileSelector = () => {
-        document.getElementById('upload').click();
-    };
-
-    packImportFileSelected = (event) => {
-        const { t } = this.props;
-        let file = event.target.files[0];
-        // The same file may be chosen again
-        event.target.value = '';
-        if (!file) {
-            return;
-        }
-        // Its type depends on what is installed on the computer: its name is enough
-        if (!/\.zip$/i.test(file.name)) {
-            toast.error(t('toasts.editor.loadingWrongType'));
-            return;
-        }
-
-        this.importPack(file);
-    };
-
-    importPack = (file) => {
-        this.props.loadPackInEditor(file, file.name);
-    };
-
-    showSaveConfirmDialog = () => {
-        this.setState({showSaveConfirmDialog: true});
-    };
-
-    dismissSaveConfirmDialog = () => {
-        this.setState({showSaveConfirmDialog: false});
-    };
-
     render() {
-        const { t } = this.props;
         return (
             <div className="custom-pack-editor">
-                {this.state.showSaveConfirmDialog &&
-                <Modal id="confirm-library-pack-overwrite"
-                       title={t('dialogs.editor.save.title')}
-                       content={<p>{t('dialogs.editor.save.content')}</p>}
-                       buttons={[
-                           { label: t('dialogs.shared.no'), onClick: this.dismissSaveConfirmDialog},
-                           { label: t('dialogs.shared.yes'), onClick: this.doSavePackToLibrary}
-                       ]}
-                       onClose={this.dismissSaveConfirmDialog}
-                />}
-                <div className="controls">
-                    {/* eslint-disable-next-line */}
-                    <a id="download" style={{visibility: 'hidden', position: 'absolute'}} />
-                    <span title={t('editor.actions.save')} className="btn btn-default glyphicon glyphicon-floppy-disk" onClick={this.savePackToLibrary}/>
-                    <input type="file" id="upload" style={{visibility: 'hidden', position: 'absolute'}} onChange={this.packImportFileSelected} />
-                    <span title={t('editor.actions.import')} className="btn btn-default glyphicon glyphicon-import" onClick={this.showImportFileSelector}/>
-                    <span title={t('editor.actions.export')} className="btn btn-default glyphicon glyphicon-export" onClick={this.exportPack}/>
-                    <span title={t('editor.actions.clear')} className="btn btn-default glyphicon glyphicon-trash" onClick={this.clear}/>
-                </div>
-
                 <PackDiagramWidget diagramEngine={this.state.engine}/>
             </div>
         );
     }
 }
 
-const mapStateToProps = (state, ownProps) => ({
-    editor: state.editor,
-    library: state.library
+const mapStateToProps = (state) => ({
+    editor: state.editor
 });
 
-const mapDispatchToProps = (dispatch, ownProps) => ({
-    setEditorDiagram: (diagram) => dispatch(setEditorDiagram(diagram)),
-    setEditorFilename: (filename) => dispatch(setEditorFilename(filename)),
-    loadPackInEditor: (packData, filename) => dispatch(actionLoadPackInEditor(packData, filename, ownProps.t)),
-    uploadPackToLibrary: (uuid, path, packData) => dispatch(actionUploadToLibrary(uuid, path, packData, ownProps.t))
-});
-
-export default withTranslation()(
-    connect(
-        mapStateToProps,
-        mapDispatchToProps
-    )(PackEditor)
-)
+export default connect(mapStateToProps)(PackEditor);

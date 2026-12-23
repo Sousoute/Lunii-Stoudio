@@ -16,31 +16,29 @@ import Switch from "react-switch";
 import {AppContext} from './AppContext';
 import IssueReportToast from './components/IssueReportToast';
 import Modal from './components/Modal';
-import PackEditor from './components/diagram/PackEditor';
+import StoryEditor from './components/editor/StoryEditor';
 import PackLibrary from './components/PackLibrary';
+import SendStory from './components/SendStory';
+import Backdrop from './components/ui/Backdrop';
 import EditorPackViewer from "./components/viewer/EditorPackViewer";
-import {simplifiedSample} from "./utils/sample";
 import {
     actionCheckDevice,
     actionDevicePlugged,
     actionRefreshDevice,
     deviceUnplugged,
     actionLoadLibrary,
-    setEditorDiagram,
     showLibrary,
-    showEditor,
     actionLoadEvergreen,
+    actionSaveStory,
     setAnnounceOptOut,
     setAllowEnriched
 } from "./actions";
 import {quitApplication} from "./services/application";
-import {generateFilename} from "./utils/packs";
 import {hasUnsavedChanges} from "./utils/unsaved";
 import {
     LOCAL_STORAGE_ANNOUNCE_LAST_SHOWN
 } from "./utils/storage";
 
-import './App.css';
 
 
 /** Stable id so the channel notice updates in place instead of stacking on every reconnection. */
@@ -51,7 +49,14 @@ class App extends React.Component {
 
     constructor(props) {
         super(props);
+        this.sender = React.createRef();
         this.state = {
+            // What the screens share (see AppContext)
+            context: {
+                channel: null,
+                send: group => this.sender.current.send(group),
+                openSettings: () => this.setState({showSettings: true})
+            },
             channel: null,
             channelConnected: null,
             shown: null,
@@ -99,7 +104,7 @@ class App extends React.Component {
             this.props.onDeviceUnplugged();
         });
 
-        this.setState({channel}, () => {
+        this.setState({channel, context: {...this.state.context, channel}}, () => {
             // Check whether device is already plugged on startup
             this.props.checkDevice();
 
@@ -108,10 +113,6 @@ class App extends React.Component {
 
             // Load evergeen infos on startup
             this.props.loadEvergreen(this.props.settings.announceOptOut);
-
-            // Load sample diagram in editor
-            let model = simplifiedSample();
-            this.props.setEditorDiagram(model, generateFilename(model));
 
             this.props.dispatchShowLibrary();
         });
@@ -178,14 +179,6 @@ class App extends React.Component {
         });
     }
 
-    showLibrary = () => {
-        this.props.dispatchShowLibrary();
-    };
-
-    showEditor = () => {
-        this.props.dispatchShowEditor();
-    };
-
     dismissAnnounceDialog = () => {
         localStorage.setItem(LOCAL_STORAGE_ANNOUNCE_LAST_SHOWN, Date.now());
         this.setState({announce: null});
@@ -196,20 +189,14 @@ class App extends React.Component {
         this.dismissAnnounceDialog();
     };
 
-    showSettings= () => {
-        this.setState({showSettings: true});
-    };
-
     dismissSettingsDialog = () => {
         this.setState({showSettings: false});
     };
 
-    askToQuit = () => {
-        if (hasUnsavedChanges(this.props.editor.diagram)) {
-            // Leaving the title of a story opens a dialog: now, rather than under the first click
-            if (document.activeElement) {
-                document.activeElement.blur();
-            }
+    askToQuit = async () => {
+        this.setState({showSettings: false});
+        // What was just changed may not have been saved yet
+        if (hasUnsavedChanges(this.props.editor.diagram) && !await this.props.saveStory()) {
             this.setState({showQuit: true});
         } else {
             this.quit();
@@ -235,31 +222,30 @@ class App extends React.Component {
             });
     };
 
-    onAnnounceOptOutChanged = (announceOptOut) => {
-        this.props.setAnnounceOptOut(announceOptOut);
-    };
-
-    onAllowEnrichedChanged = (allowEnriched) => {
-        this.props.setAllowEnriched(allowEnriched);
-    };
+    renderSwitch = (checked, onChange) => (
+        <Switch onChange={onChange} checked={checked} height={22} width={44} handleDiameter={18} onColor="#7a55b8" offColor="#8f8bb0" uncheckedIcon={false} checkedIcon={false} />
+    );
 
     render() {
         const { t, i18n } = this.props;
+        const { busy } = this.props.ui;
         if (this.state.stopped) {
             return (
                 <div className="App stopped">
+                    <Backdrop/>
                     <h1>{t('dialogs.quit.done')}</h1>
                     {!window.studioWindow && <p>{t('dialogs.quit.closeTab')}</p>}
                 </div>
             );
         }
         return (
-            <AppContext.Provider value={{channel: this.state.channel}}>
+            <AppContext.Provider value={this.state.context}>
+                <Backdrop/>
                 <div className="App">
-                    <ToastContainer/>
+                    <ToastContainer position="bottom-right" hideProgressBar={false}/>
                     {this.state.announce && <Modal id={`announce-dialog`}
                                                    className="announce-dialog"
-                                                   title={"\uD83E\uDD41 \uD83E\uDD41 \uD83E\uDD41"}
+                                                   title={t('dialogs.announce.title')}
                                                    content={<div dangerouslySetInnerHTML={{__html: marked(this.state.announce)}} ></div>}
                                                    buttons={[
                                                        { label: t('dialogs.announce.optout'), onClick: this.announceOptOut },
@@ -268,13 +254,19 @@ class App extends React.Component {
                                                    onClose={this.dismissAnnounceDialog}
                     />}
                     {this.state.showSettings && <Modal id={`settings-dialog`}
-                                                   className="settings-dialog"
                                                    title={t('dialogs.settings.title')}
-                                                   content={<div>
-                                                       <div><span>{t('dialogs.settings.announceOptOut')}</span><Switch onChange={this.onAnnounceOptOutChanged} checked={this.props.settings.announceOptOut} height={15} width={35} handleDiameter={20} boxShadow="0px 1px 5px rgba(0, 0, 0, 0.6)" activeBoxShadow="0px 0px 1px 10px rgba(0, 0, 0, 0.2)" uncheckedIcon={false} checkedIcon={false} /></div>
-                                                       <div><span>{t('dialogs.settings.allowEnriched')}</span><Switch onChange={this.onAllowEnrichedChanged} checked={this.props.settings.allowEnriched} height={15} width={35} handleDiameter={20} boxShadow="0px 1px 5px rgba(0, 0, 0, 0.6)" activeBoxShadow="0px 0px 1px 10px rgba(0, 0, 0, 0.2)" uncheckedIcon={false} checkedIcon={false} /></div>
+                                                   content={<div className="settings">
+                                                       <div className="row" role="group" aria-label={t('dialogs.settings.language')}>
+                                                           {[['fr', 'Français'], ['en', 'English']].map(([code, name]) =>
+                                                               <button key={code} type="button" lang={code} className={`button ${(i18n.language || '').startsWith(code) ? 'chosen' : ''}`} aria-pressed={(i18n.language || '').startsWith(code)} onClick={() => i18n.changeLanguage(code)}>{name}</button>)}
+                                                       </div>
+                                                       <label className="setting"><span>{t('dialogs.settings.announces')}</span>{this.renderSwitch(!this.props.settings.announceOptOut, checked => this.props.setAnnounceOptOut(!checked))}</label>
+                                                       <label className="setting"><span>{t('dialogs.settings.allowEnriched')}</span>{this.renderSwitch(this.props.settings.allowEnriched, this.props.setAllowEnriched)}</label>
+                                                       {this.props.library.metadata && <p className="soft">{t('dialogs.settings.folder')} <span className="path">{this.props.library.metadata.path}</span></p>}
+                                                       {this.props.evergreen.version && <p className="soft">{t('dialogs.settings.version', { version: this.props.evergreen.version })}</p>}
                                                    </div>}
                                                    buttons={[
+                                                       { label: t('header.buttons.quit'), onClick: this.askToQuit },
                                                        { label: t('dialogs.shared.ok'), onClick: this.dismissSettingsDialog}
                                                    ]}
                                                    onClose={this.dismissSettingsDialog}
@@ -283,30 +275,22 @@ class App extends React.Component {
                                                    title={t('dialogs.quit.title')}
                                                    content={<p>{t('dialogs.quit.content')}</p>}
                                                    buttons={[
-                                                       { label: t('dialogs.quit.cancel'), onClick: this.dismissQuitDialog},
-                                                       { label: t('dialogs.quit.quit'), onClick: this.quit}
+                                                       { label: t('dialogs.quit.quit'), onClick: this.quit},
+                                                       { label: t('dialogs.quit.cancel'), onClick: this.dismissQuitDialog}
                                                    ]}
                                                    onClose={this.dismissQuitDialog}
                     />}
+                    <SendStory ref={this.sender}/>
                     {this.state.viewer}
-                    <header className="App-header">
-                        <div className="flags">
-                            <span title="Français" role="img" aria-label="FR" onClick={() => i18n.changeLanguage('fr')}>🇫🇷&nbsp;</span>
-                            <span title="English" role="img" aria-label="GB" onClick={() => i18n.changeLanguage('en')}>🇬🇧&nbsp;</span>
-                            <span title={t('header.buttons.settings')} className="btn glyphicon glyphicon-wrench" onClick={this.showSettings}/>
+                    {busy && <div className="dialog-veil busy" role="status">
+                        <div className="dialog">
+                            <p>{busy.label}</p>
+                            <div className={`gauge ${busy.total ? '' : 'unknown'}`}><div style={busy.total ? { width: `${100 * busy.done / busy.total}%` } : {}}/></div>
+                            <p className="soft">{busy.total ? t('busy.progress', { done: busy.done, total: busy.total }) : '\u00a0'}</p>
                         </div>
-                        <div  className="welcome">
-                            {t('header.welcome')}
-                            {this.props.evergreen.version && <span className="version"> ({this.props.evergreen.version})</span>}
-                        </div>
-                        <div className="controls">
-                            <span title={t('header.buttons.library')} className={`btn glyphicon glyphicon-film ${this.state.shown === 'library' && 'active'}`} onClick={this.showLibrary}/>
-                            <span title={t('header.buttons.editor')} className={`btn glyphicon glyphicon-edit ${this.state.shown === 'editor' && 'active'}`} onClick={this.showEditor}/>
-                            <span title={t('header.buttons.quit')} className="btn glyphicon glyphicon-off" onClick={this.askToQuit}/>
-                        </div>
-                    </header>
+                    </div>}
                     {this.state.shown === 'library' && <PackLibrary/>}
-                    {this.state.shown === 'editor' && <PackEditor/>}
+                    {this.state.shown === 'editor' && <StoryEditor/>}
                 </div>
             </AppContext.Provider>
         );
@@ -316,6 +300,7 @@ class App extends React.Component {
 const mapStateToProps = (state, ownProps) => ({
     editor: state.editor,
     evergreen: state.evergreen,
+    library: state.library,
     settings: state.settings,
     ui: state.ui,
     viewer: state.viewer
@@ -327,9 +312,8 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     onDeviceUnplugged: () => dispatch(deviceUnplugged()),
     refreshDevice: () => dispatch(actionRefreshDevice(ownProps.t)),
     loadLibrary: () => dispatch(actionLoadLibrary(ownProps.t)),
-    setEditorDiagram: (diagram, filename) => dispatch(setEditorDiagram(diagram, filename)),
+    saveStory: () => dispatch(actionSaveStory(ownProps.t)),
     dispatchShowLibrary: () => dispatch(showLibrary()),
-    dispatchShowEditor: () => dispatch(showEditor()),
     loadEvergreen: (announceOptOut) => dispatch(actionLoadEvergreen(announceOptOut, ownProps.t)),
     setAnnounceOptOut: (announceOptOut) => dispatch(setAnnounceOptOut(announceOptOut)),
     setAllowEnriched: (allowEnriched) => dispatch(setAllowEnriched(allowEnriched))

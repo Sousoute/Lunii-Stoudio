@@ -13,6 +13,9 @@ import thunkMiddleware from 'redux-thunk';
 // Before the styles of the application, which adjust it
 import 'bootstrap/dist/css/bootstrap.min.css';
 
+// Under the styles of each part
+import './components/ui/theme.css';
+
 import App from './App';
 import rootReducer from './reducers';
 import './i18n';

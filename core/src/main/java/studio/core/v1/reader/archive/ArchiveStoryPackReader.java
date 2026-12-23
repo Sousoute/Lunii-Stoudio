@@ -38,6 +38,9 @@ public class ArchiveStoryPackReader {
 
     private static final String ASSETS_FOLDER = "assets/";
 
+    /** The screen of the device is small, and so are its images. The library keeps those it shows. */
+    private static final long MAX_COVER_SIZE = 1024 * 1024;
+
     private static final Logger LOGGER = Logger.getLogger(ArchiveStoryPackReader.class.getName());
 
     /**
@@ -50,18 +53,33 @@ public class ArchiveStoryPackReader {
     public StoryPackMetadata readMetadata(Path file) throws IOException {
         try (ZipFile zip = new ZipFile(file.toFile())) {
             StoryPackMetadata metadata = new StoryPackMetadata(Constants.PACK_FORMAT_ARCHIVE);
-            boolean hasStoryJsonEntry = false;
+            JsonObject descriptor = null;
+            Map<String, ZipEntry> assets = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
+                assetName(entry).ifPresent(name -> assets.put(name, entry));
                 if (isStoryDescriptor(entry) || isThumbnail(entry)) {
                     try (InputStream content = zip.getInputStream(entry)) {
-                        readMetadataEntry(entry, content, metadata);
+                        JsonObject root = readMetadataEntry(entry, content, metadata);
+                        descriptor = root != null ? root : descriptor;
                     }
-                    hasStoryJsonEntry |= isStoryDescriptor(entry);
                 }
             }
-            return hasStoryJsonEntry ? metadata : null;
+            if (descriptor == null) {
+                return null;
+            }
+            new StoryInventory(descriptor, assets.keySet()).describe(metadata);
+            // The image children see stands in for the one that was left out
+            Optional<ZipEntry> cover = StoryInventory.coverImage(descriptor).map(assets::get);
+            if (metadata.getThumbnail() == null && cover.isPresent() && cover.get().getSize() <= MAX_COVER_SIZE) {
+                try (InputStream content = zip.getInputStream(cover.get())) {
+                    metadata.setThumbnail(IOUtils.toByteArray(content));
+                } catch (IOException e) {
+                    LOGGER.log(Level.FINE, "Unreadable cover in " + file, e);
+                }
+            }
+            return metadata;
         } catch (ZipException e) {
             // This reader is the stricter of the two: it refuses the whole archive over a file name that
             // is not UTF-8, which older zip tools produce for any accented name.
@@ -79,17 +97,23 @@ public class ArchiveStoryPackReader {
         // Pack metadata model
         StoryPackMetadata metadata = new StoryPackMetadata(Constants.PACK_FORMAT_ARCHIVE);
 
-        boolean hasStoryJsonEntry = false;
+        JsonObject descriptor = null;
+        Set<String> assets = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
         ZipArchiveEntry entry;
         while((entry = zis.getNextEntry()) != null) {
-            readMetadataEntry(entry, zis, metadata);
-            hasStoryJsonEntry |= isStoryDescriptor(entry);
+            assetName(entry).ifPresent(assets::add);
+            JsonObject root = readMetadataEntry(entry, zis, metadata);
+            descriptor = root != null ? root : descriptor;
         }
 
         zis.close();
 
-        return hasStoryJsonEntry ? metadata : null;
+        if (descriptor == null) {
+            return null;
+        }
+        new StoryInventory(descriptor, assets).describe(metadata);
+        return metadata;
     }
 
     private static boolean isStoryDescriptor(ZipEntry entry) {
@@ -122,7 +146,8 @@ public class ArchiveStoryPackReader {
         return entry.getName().replace('\\', '/');
     }
 
-    private void readMetadataEntry(ZipEntry entry, InputStream content, StoryPackMetadata metadata) throws IOException {
+    /** The content of the descriptor, when that is what this entry is. */
+    private JsonObject readMetadataEntry(ZipEntry entry, InputStream content, StoryPackMetadata metadata) throws IOException {
         // Story descriptor file: story.json
         if (isStoryDescriptor(entry)) {
             JsonObject root = parseJson(content);
@@ -143,12 +168,14 @@ public class ArchiveStoryPackReader {
             // Read first stage node
             JsonObject mainStageNode = root.getAsJsonArray("stageNodes").get(0).getAsJsonObject();
             metadata.setUuid(validUuid(mainStageNode.get("uuid").getAsString()));
+            return root;
         }
         // Pack thumbnail
         else if (isThumbnail(entry)) {
             metadata.setThumbnail(IOUtils.toByteArray(content));
         }
         // Ignore asset files
+        return null;
     }
 
     /**

@@ -26,7 +26,7 @@
  * rendering stack and this lot does not add one.
  */
 
-const { chooseDropAction, isConversionOutput, applyProvenanceVerdict, generateFilename } = require('./packs');
+const { chooseDropAction, isConversionOutput, applyProvenanceVerdict, generateFilename, mainPack } = require('./packs');
 
 // The library lists a pack's artefacts most-recent-first; these fixtures keep that order, and carry
 // the file names the backend actually sends.
@@ -246,6 +246,16 @@ describe('applyProvenanceVerdict', () => {
         expect(decided.verdict).toBe('MISMATCH');
     });
 
+    it('a story that was edited after its conversion is converted again without a question', () => {
+        const { source, cached } = confirmDecision();
+        const edited = { action: 'confirm', source: { ...source, timestamp: 3001 }, cached: { ...cached, timestamp: 3000 } };
+
+        expect(applyProvenanceVerdict(edited, 'MISMATCH').action).toBe('convert');
+        // Nothing says so for the others
+        expect(applyProvenanceVerdict(edited, 'UNKNOWN').action).toBe('confirm');
+        expect(applyProvenanceVerdict({ ...edited, source: { ...source, timestamp: 2999 } }, 'MISMATCH').action).toBe('confirm');
+    });
+
     it('UNKNOWN keeps the confirmation', () => {
         const decided = applyProvenanceVerdict(confirmDecision(), 'UNKNOWN');
 
@@ -291,5 +301,15 @@ describe('the file name of a story', () => {
     it('is accepted by every system, whatever the title', () => {
         const model = { title: 'Où est "Max" ? 1/2 : le\ndébut', version: 2, getEntryPoint: () => ({ getUuid: () => 'uuid' }) };
         expect(generateFilename(model)).toBe('Où_est__Max____1_2___le_début-uuid-v2.zip');
+    });
+});
+
+describe('the file that stands for a story', () => {
+    const file = (path, format) => ({ path, format });
+
+    it('is the one that can be edited, however recent what was prepared from it', () => {
+        expect(mainPack([file('u.converted_9.pack', 'fs'), file('u.pack', 'raw'), file('u.zip', 'archive')]).path).toBe('u.zip');
+        expect(mainPack([file('u.converted_9', 'fs'), file('u.pack', 'raw')]).path).toBe('u.pack');
+        expect(mainPack([file('u.converted_9', 'fs')]).path).toBe('u.converted_9');
     });
 });

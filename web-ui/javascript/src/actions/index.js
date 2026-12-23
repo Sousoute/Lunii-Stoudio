@@ -9,17 +9,17 @@ import { toast } from 'react-toastify';
 import {Mutex, withTimeout} from 'async-mutex';
 
 import IssueReportToast from "../components/IssueReportToast";
-import PackDiagramModel from "../components/diagram/models/PackDiagramModel";
 import {fetchDeviceInfos, fetchDevicePacks, addFromLibrary, removeFromDevice, reorderPacks, addToLibrary} from '../services/device';
 import {SUBSCRIBED} from '../services/eventBusChannel';
 import {fetchLibraryInfos, fetchLibraryPacks, editableFromLibrary, uploadToLibrary, convertInLibrary, removeFromLibrary} from '../services/library';
 import {fetchEvergreenInfos, fetchEvergreenLatestRelease, fetchEvergreenAnnounce} from '../services/evergreen';
-import {generateFilename, isConversionOutput, sortPacks} from "../utils/packs";
-import {hasUnsavedChanges, markOpened} from "../utils/unsaved";
-import {verifyDiagram} from "../utils/verify";
+import {generateFilename, isConversionOutput, sortPacks, titleOf} from "../utils/packs";
+import {describe, hasUnsavedChanges, markOpened, markSaved} from "../utils/unsaved";
 import {failure, LEFTOVERS} from "../utils/failures";
 import {readFromArchive} from "../utils/reader";
 import {simplifiedSample} from "../utils/sample";
+import {newStory} from "../utils/story";
+import {writeToArchive} from "../utils/writer";
 
 
 const mutex = withTimeout(new Mutex(), 100);
@@ -30,10 +30,9 @@ export const actionLoadLibrary = (t) => {
         return fetchLibraryInfos()
             .then(metadata => {
                 console.log("fetching library packs...");
-                toast.update(toastId,{ render: t('toasts.library.fetching') });
                 return fetchLibraryPacks()
                     .then(packs => {
-                        toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.library.fetched', { count: packs.length }), autoClose: 5000 });
+                        toast.dismiss(toastId);
                         dispatch(setLibrary(metadata, packs));
                     })
                     .catch(e => {
@@ -63,12 +62,10 @@ export const actionCheckDevice = (t) => {
                 return fetchDeviceInfos()
                     .then(metadata => {
                         if (metadata && Object.keys(metadata).length > 0 && metadata.plugged) {
-                            toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.device.plugged'), autoClose: 5000 });
                             dispatch(actionDevicePlugged(metadata, t));
-                        } else {
-                            // Device not plugged, nothing to do
-                            toast.dismiss(toastId);
                         }
+                        // The device is on the screen, or there is none
+                        toast.dismiss(toastId);
                     })
                     .catch(e => {
                         console.error('failed to fetch device infos', e);
@@ -95,7 +92,7 @@ export const actionDevicePlugged = (metadata, t) => {
             let toastId = toast(t('toasts.device.fetching'), { autoClose: false });
             return fetchDevicePacks()
                 .then(packs => {
-                    toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.device.fetched', { count: packs.length }), autoClose: 5000 });
+                    toast.dismiss(toastId);
                     dispatch(setDevicePacks(packs));
                 })
                 .catch(e => {
@@ -146,9 +143,10 @@ export const actionRefreshDevice = (t) => {
  * Transfers a pack to the device.
  *
  * Resolves to LEFTOVERS, with nothing transferred, when an interrupted transfer left files in the
- * way: it is up to the caller to ask whether to call again with `cleanLeftovers`.
+ * way: it is up to the caller to ask whether to call again with `cleanLeftovers`. With `replace`, the
+ * version of the story that is on the device is removed first.
  */
-export const actionAddFromLibrary = (uuid, path, format, driver, context, t, cleanLeftovers = false) => {
+export const actionAddFromLibrary = (uuid, path, format, driver, context, t, { cleanLeftovers = false, replace = false } = {}) => {
     return dispatch => mutex.acquire()
         .then(
             release => {
@@ -161,7 +159,8 @@ export const actionAddFromLibrary = (uuid, path, format, driver, context, t, cle
                 } else {
                     // Then start transfer
                     let toastId = toast(t('toasts.device.adding'), { autoClose: false });
-                    return addFromLibrary(uuid, path, cleanLeftovers)
+                    const transfer = () => addFromLibrary(uuid, path, cleanLeftovers);
+                    return (replace ? removeFromDevice(uuid).then(transfer) : transfer())
                         .then(resp => {
                             // From here on the backend has accepted the transfer and is running it.
                             // Nothing that happens to the monitoring channel below changes that, so
@@ -294,13 +293,14 @@ export const actionReorderOnDevice = (uuids, t) => {
             });
 };
 
+/** Resolves once the copy is over, to whether it is known to have succeeded. */
 export const actionAddToLibrary = (uuid, driver, context, t) => {
     return dispatch => mutex.acquire()
         .then(
             release => {
                 let toastId = toast(t('toasts.library.adding'), { autoClose: false });
                 return addToLibrary(uuid, driver)
-                    .then(resp => {
+                    .then(resp => new Promise(resolve => {
                         // Same contract as actionAddFromLibrary: past this point the extraction is
                         // running on the backend and the channel's health says nothing about it.
                         const transferId = resp.transferId;
@@ -333,6 +333,7 @@ export const actionAddToLibrary = (uuid, driver, context, t) => {
                                 toast.update(toastId, {progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.addingFailed')}</>} error={failure(message.body)} />, autoClose: false });
                             }
                             releaseOnce();
+                            resolve(message.body.success);
                         };
 
                         context.channel.subscribe(progressAddress, onProgress);
@@ -342,13 +343,15 @@ export const actionAddToLibrary = (uuid, driver, context, t) => {
                             console.warn('transfer ' + transferId + ': monitoring channel unavailable, extraction continues on the backend');
                             toast.update(toastId, {progress: null, type: toast.TYPE.WARNING, render: t('toasts.library.trackingLost'), autoClose: false});
                             releaseOnce();
+                            resolve(false);
                         }
-                    })
+                    }))
                     .catch(e => {
                         console.error('failed to add pack to library', e);
                         toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.addingFailed')}</>} error={e} />, autoClose: false });
                         // Always release the mutex
                         release();
+                        return false;
                     });
             },
             e => {
@@ -378,42 +381,27 @@ const mayReplaceStory = (getState, t) =>
     !hasUnsavedChanges(getState().editor.diagram) || window.confirm(t('dialogs.editor.discard'));
 
 /** `fetchArchive` resolves to the archive. The story is opened even if it is damaged: it is where it can be repaired. */
-const openInEditor = (dispatch, fetchArchive, filenameOf, defaults, t) => {
-    let toastId = toast(t('toasts.editor.loading'), { autoClose: false });
+const openInEditor = (dispatch, fetchArchive, filenameOf, defaults, t, onOpened = () => dispatch(showEditor())) => {
+    dispatch(setBusy({ label: t('busy.opening') }));
     return fetchArchive()
         .then(archive => readFromArchive(archive, {
             ...defaults,
             title: defaults.title || t('editor.unnamed.title'),
             stage: number => t('editor.unnamed.stage', { number }),
             action: number => t('editor.unnamed.action', { number }),
-            onProgress: (done, total) => toast.update(toastId, { render: t('toasts.editor.loadingProgress', { done, total }), autoClose: false })
+            onProgress: (done, total) => dispatch(setBusy({ label: t('busy.opening'), done, total }))
         }))
-        .then(({ model, damaged }) => {
-            const errors = damaged ? verifyDiagram(model, t) : {};
+        .then(({ model }) => {
             // Set loaded model in editor
             dispatch(setEditorDiagram(model, filenameOf(model)));
-            dispatch(setDiagramErrors(errors));
-            // Show editor
-            dispatch(showEditor());
-            if (Object.keys(errors).length > 0) {
-                toast.update(toastId, { type: toast.TYPE.WARNING, render: t('toasts.editor.loadedDamaged'), autoClose: 10000 });
-            } else {
-                toast.update(toastId, { type: toast.TYPE.SUCCESS, render: t('toasts.editor.loaded'), autoClose: 5000 });
-            }
+            dispatch(setBusy(null));
+            return onOpened(model);
         })
         .catch(e => {
             console.error('failed to load story pack', e);
-            toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.editor.loadingFailed')}</>} error={e} />, autoClose: false });
+            dispatch(setBusy(null));
+            toast.error(<IssueReportToast content={<>{t('toasts.editor.loadingFailed')}</>} error={e} />, { autoClose: false });
         });
-};
-
-/** An archive chosen on the computer */
-export const actionLoadPackInEditor = (packData, filename, t) => {
-    return (dispatch, getState) => {
-        if (mayReplaceStory(getState, t)) {
-            return openInEditor(dispatch, () => Promise.resolve(packData), () => filename, {}, t);
-        }
-    }
 };
 
 /**
@@ -421,27 +409,80 @@ export const actionLoadPackInEditor = (packData, filename, t) => {
  * and the edited story is added next to it, under a name of its own: it must not look like one more
  * conversion of the original, or the original could be sent to the device in its place.
  */
-export const actionEditLibraryPack = (pack, t) => {
+export const actionEditLibraryPack = (pack, t, onOpened) => {
     return (dispatch, getState) => {
         if (mayReplaceStory(getState, t)) {
             const isSource = pack.format === 'archive' && !isConversionOutput(pack);
             const thumbnail = /^data:image\/png;/.test(pack.image || '') ? pack.image : null;
             return openInEditor(dispatch, () => editableFromLibrary(pack.path),
-                model => isSource ? pack.path : generateFilename(model), { title: pack.title, thumbnail }, t);
+                model => isSource ? pack.path : generateFilename(model), { title: titleOf(pack), thumbnail }, t, onOpened);
         }
     }
 };
 
-export const actionCreatePackInEditor = (t) => {
+/** Plays a story the way the device does, from its cover */
+export const actionListen = (pack, t) => {
+    return dispatch => dispatch(actionEditLibraryPack(pack, t, model => dispatch(actionTry(model, t))));
+};
+
+export const actionTry = (model, t) => {
+    return dispatch => {
+        const cover = model.getEntryPoint();
+        if (!cover) {
+            toast.error(t('toasts.editor.noEntryPoint'));
+            return;
+        }
+        dispatch(setViewerDiagram(model));
+        dispatch(setViewerStage(cover));
+        dispatch(setViewerAction({ node: null, index: null }));
+        dispatch(showViewer());
+    };
+};
+
+/** Another story that starts like this one, with an identity of its own: both can be on the same device. */
+export const actionDuplicate = (pack, t) => {
+    return dispatch => dispatch(actionEditLibraryPack(pack, t, model => {
+        model.title = t('home.copyOf', { title: model.title });
+        model.getEntryPoint().renewUuid();
+        dispatch(setEditorFilename(generateFilename(model)));
+        return dispatch(actionSaveStory(t));
+    }));
+};
+
+/** Hands a story over as a file, to give it or to keep it */
+export const actionExport = (pack, t) => {
+    return dispatch => {
+        dispatch(setBusy({ label: t('busy.exporting') }));
+        return editableFromLibrary(pack.path)
+            .then(archive => {
+                dispatch(setBusy(null));
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(archive);
+                // eslint-disable-next-line no-control-regex
+                link.download = (titleOf(pack) || pack.uuid).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') + '.zip';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                // Not before the browser has started to read it
+                setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+            })
+            .catch(e => {
+                console.error('failed to export story pack', e);
+                dispatch(setBusy(null));
+                toast.error(<IssueReportToast content={<>{t('toasts.editor.exportingFailed')}</>} error={e} />, { autoClose: false });
+            });
+    };
+};
+
+export const actionCreatePackInEditor = (title, t) => {
     return (dispatch, getState) => {
         if (!mayReplaceStory(getState, t)) {
             return;
         }
-        // Set empty model in editor
-        let model = new PackDiagramModel();
-        dispatch(setEditorDiagram(model));
-        // Show editor
+        dispatch(setEditorDiagram(newStory(title || t('editor.unnamed.title'), t('edit.storyNumber', { number: 1 }))));
         dispatch(showEditor());
+        // It is there from the start, like any other
+        return dispatch(actionSaveStory(t, true));
     }
 };
 
@@ -456,6 +497,76 @@ export const actionLoadSampleInEditor = (t) => {
         // Show editor
         dispatch(showEditor());
     }
+};
+
+const saveStory = async (dispatch, getState, t, force) => {
+    const { diagram, filename } = getState().editor;
+    if (!diagram || (!force && !hasUnsavedChanges(diagram))) {
+        return true;
+    }
+    if (!diagram.getEntryPoint()) {
+        dispatch(setEditorSaving('noStart'));
+        return false;
+    }
+    dispatch(setEditorSaving('saving'));
+    try {
+        const description = describe(diagram);
+        const path = filename || generateFilename(diagram);
+        const archive = await writeToArchive(diagram);
+        await uploadToLibrary(diagram.getEntryPoint().getUuid(), path, archive, () => {});
+        markSaved(diagram, description);
+        if (getState().editor.diagram === diagram) {
+            // The next time, it is the same story, whatever its title has become
+            dispatch(setEditorFilename(path));
+            dispatch(setEditorSaving('saved'));
+        }
+        await dispatch(actionRefreshLibrary(t));
+        return true;
+    } catch (e) {
+        console.error('failed to save story pack to library', e);
+        // Once: it is tried again after each change
+        if (getState().editor.saving !== 'failed') {
+            toast.error(<IssueReportToast content={<>{t('toasts.editor.savingFailed')}</>} error={e} />, { autoClose: false });
+        }
+        dispatch(setEditorSaving('failed'));
+        return false;
+    }
+};
+
+let lastSaving = Promise.resolve();
+
+/**
+ * Puts the story of the editor in the library, if it has changed. Resolves to whether it is there as it
+ * was when this was asked. One at a time, in the order they were asked.
+ */
+export const actionSaveStory = (t, force = false) => {
+    return (dispatch, getState) => {
+        lastSaving = lastSaving.then(() => saveStory(dispatch, getState, t, force));
+        return lastSaving;
+    };
+};
+
+/** All the files of a story */
+export const actionRemoveStory = (packs, t) => {
+    return async dispatch => {
+        for (const pack of packs) {
+            await dispatch(actionRemoveFromLibrary(pack.path, t));
+        }
+    };
+};
+
+/** Several files, one after the other */
+export const actionAddFiles = (files, t) => {
+    return async dispatch => {
+        for (const file of files) {
+            // Its type depends on what is installed on the computer: its name is enough
+            if (/\.(zip|pack)$/i.test(file.name)) {
+                await dispatch(actionUploadToLibrary(null, file.name, file, t));
+            } else {
+                toast.error(t('toasts.library.packFileWrongType', { name: file.name }));
+            }
+        }
+    };
 };
 
 /** Resolves to whether the pack is in the library. When it is not, the reason has been shown. */
@@ -543,18 +654,14 @@ export const actionRemoveFromLibrary = (path, t) => {
 
 export const actionLoadEvergreen = (announceOptOut, t) => {
     return dispatch => {
-        let toastId = toast(t('toasts.evergreen.loading'), { autoClose: false });
         return fetchEvergreenInfos()
             .then(infos => {
                 dispatch(setApplicationVersion(infos.version));
                 console.log("fetching latest release...");
-                toast.update(toastId,{ render: t('toasts.evergreen.fetching') });
                 return fetchEvergreenLatestRelease()
                     .then(latest => {
                         if (latest.name !== infos.version && Date.parse(latest.published_at) > Date.parse(infos.timestamp)) {
-                            toast.update(toastId, { type: toast.TYPE.SUCCESS, render: <><p>{t('toasts.evergreen.fetched.newRelease.label')}</p><p><a href={latest.html_url}>{t('toasts.evergreen.fetched.newRelease.link', { version: latest.name })}</a></p></> });
-                        } else {
-                            toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.evergreen.fetched.upToDate', { version: infos.version }), autoClose: 5000 });
+                            toast.success(<><p>{t('toasts.evergreen.fetched.newRelease.label')}</p><p><a href={latest.html_url}>{t('toasts.evergreen.fetched.newRelease.link', { version: latest.name })}</a></p></>, { autoClose: false });
                         }
                         // Check if the user opted-out
                         if (announceOptOut) {
@@ -573,12 +680,11 @@ export const actionLoadEvergreen = (announceOptOut, t) => {
                     .catch(e => {
                         // Most often there is just no internet connection, which Lunii Stoudio does not need
                         console.error('failed to fetch latest release', e);
-                        toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.evergreen.fetchingFailed'), autoClose: 5000 });
                     });
             })
             .catch(e => {
                 console.error('failed to fetch current version', e);
-                toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.evergreen.loadingFailed')}</>} error={e} />, autoClose: false });
+                toast.error(<IssueReportToast content={<>{t('toasts.evergreen.loadingFailed')}</>} error={e} />, { autoClose: false });
             });
     }
 };
@@ -637,6 +743,18 @@ export const setEditorDiagram = (diagram, filename = null) => {
 export const setEditorFilename = (filename = null) => ({
     type: 'SET_EDITOR_FILENAME',
     filename
+});
+
+/** Something that takes time and that nothing can be done during: `label`, and `done` out of `total` if known. */
+export const setBusy = (busy) => ({
+    type: 'SET_BUSY',
+    busy
+});
+
+/** `saving`, `saved`, `failed`, or `noStart` when the story cannot be saved because it starts nowhere */
+export const setEditorSaving = (saving) => ({
+    type: 'SET_EDITOR_SAVING',
+    saving
 });
 
 export const setDiagramErrors= (errors) => ({

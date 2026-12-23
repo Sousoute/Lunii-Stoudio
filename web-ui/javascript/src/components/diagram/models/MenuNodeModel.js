@@ -80,6 +80,15 @@ class MenuNodeModel extends NodeModel {
         }
     };
 
+    /** The one that leads here for the first time, when there is a single one: stories may come back to their menu. */
+    getIncomingLink() {
+        let links = Object.values(this.fromPort.getLinks());
+        if (links.length > 1) {
+            links = links.filter(link => link.getForwardSourcePort().getParent().getType() !== 'story');
+        }
+        return links.length === 1 ? links[0] : null;
+    }
+
     getQuestionAudio() {
         return this.questionStage.audio;
     }
@@ -195,8 +204,8 @@ class MenuNodeModel extends NodeModel {
             },
             onHome: (d) => {
                 // Go back to previous node, or to pack cover
-                let fromLinks = Object.values(that.fromPort.getLinks());
-                if (fromLinks.length !== 1) {
+                let incomingLink = that.getIncomingLink();
+                if (!incomingLink) {
                     let coverNode = d.getEntryPoint();
                     return [
                         coverNode,
@@ -206,7 +215,7 @@ class MenuNodeModel extends NodeModel {
                         }
                     ]
                 } else {
-                    let previousNode = fromLinks[0].getForwardSourcePort().getParent();
+                    let previousNode = incomingLink.getForwardSourcePort().getParent();
                     return previousNode.onEnter(null, d);
                 }
             },

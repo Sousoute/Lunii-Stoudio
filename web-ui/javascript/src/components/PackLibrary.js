@@ -5,649 +5,283 @@
  */
 
 import React from 'react';
-import { connect } from 'react-redux';
+import {connect} from 'react-redux';
 import {withTranslation} from "react-i18next";
-import {toast} from "react-toastify";
 
 import {
-    actionAddFromLibrary,
-    actionRemoveFromDevice,
-    actionReorderOnDevice,
+    actionAddFiles,
     actionAddToLibrary,
-    actionEditLibraryPack,
     actionConvertInLibrary,
-    actionRemoveFromLibrary,
-    actionUploadToLibrary,
     actionCreatePackInEditor,
+    actionDuplicate,
+    actionEditLibraryPack,
+    actionExport,
+    actionListen,
     actionLoadSampleInEditor,
-    setAllowEnriched
+    actionRemoveFromDevice,
+    actionRemoveStory,
+    actionReorderOnDevice
 } from "../actions";
 import {AppContext} from "../AppContext";
 import Modal from "./Modal";
-import {
-    LOCAL_STORAGE_ALLOW_ENRICHED_BINARY_FORMAT
-} from "../utils/storage";
-import {chooseDropAction, applyProvenanceVerdict} from "../utils/packs";
-import {verifyConversion} from "../services/library";
-import {LEFTOVERS} from "../utils/failures";
-
-import './PackLibrary.css';
+import DevicePanel from "./library/DevicePanel";
+import StoryCard from "./library/StoryCard";
+import {DeviceStorySheet, StorySheet} from "./library/StorySheet";
+import Icon from "./ui/Icon";
+import {mainPack, titleOf} from "../utils/packs";
 
 
+const withoutAccents = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** The stories of the computer, and those of the device */
 class PackLibrary extends React.Component {
 
-    constructor(props) {
-        super(props);
-        this.state = {
-            device: {
-                metadata: null,
-                packs: []
-            },
-            library: {
-                metadata: null,
-                packs: []
-            },
-            showRemoveFromLibraryConfirmDialog: false,
-            removingFromLibrary: null,
-            showRemoveFromDeviceConfirmDialog: false,
-            removingFromDevice: null,
-            dragging: null,
-            reordering: null,
-            beforeReordering: null,
-            allowEnrichedDialog: {
-                show: false,
-                data: null
-            },
-            confirmConversionDialog: {
-                show: false,
-                data: null
-            },
-            cleanLeftoversDialog: {
-                show: false,
-                data: null
-            }
-        };
-    }
+    state = {
+        search: '',
+        // `library` or `device`, and the identifier of the story
+        selected: null,
+        // What is being dragged: a `group` of the library, or a `pack` of the device
+        dragged: null,
+        // Files coming from outside the window
+        filesOver: false,
+        dialog: null,
+        title: ''
+    };
 
     componentDidMount() {
-        this.setState({
-            device: this.props.device,
-            library: this.props.library
-        });
+        const { lastEdited, library } = this.props;
+        // Back from the editor, on the story that was there
+        const group = library.packs.find(each => each.uuid === lastEdited);
+        if (group) {
+            this.select('library', group.uuid);
+        }
     }
 
-    componentWillReceiveProps(nextProps, nextContext) {
-        console.log(nextProps);
-        this.setState({
-            device: nextProps.device,
-            library: nextProps.library
-        });
+    componentDidUpdate(previous) {
+        const { library, device } = this.props;
+        if (library.packs !== previous.library.packs && previous.library.metadata) {
+            // The one that has just been added
+            const known = new Set(previous.library.packs.map(group => group.uuid));
+            const added = library.packs.filter(group => !known.has(group.uuid));
+            if (added.length === 1) {
+                this.select('library', added[0].uuid);
+            }
+        }
+        if (this.state.selected && this.state.selected.where === 'device' && !device.metadata) {
+            this.setState({ selected: null });
+        }
     }
 
-    onDropPackIntoDevice = (event) => {
+    select = (where, uuid) => this.setState({ selected: { where, uuid } });
+
+    /** Always something on the right, unless there is nothing at all */
+    selection = () => {
+        const { library, device } = this.props;
+        const { selected } = this.state;
+        if (selected && selected.where === 'device') {
+            const pack = device.packs.find(each => each.uuid === selected.uuid);
+            if (pack) {
+                return { where: 'device', pack };
+            }
+        }
+        const group = library.packs.find(each => selected && each.uuid === selected.uuid) || this.visible()[0];
+        return group ? { where: 'library', group } : null;
+    };
+
+    visible = () => {
+        const words = withoutAccents(this.state.search).split(/\s+/).filter(word => word);
+        return this.props.library.packs.filter(group => {
+            const text = withoutAccents(group.packs.map(pack => `${titleOf(pack)} ${pack.description || ''}`).join(' '));
+            return words.every(word => text.includes(word));
+        });
+    };
+
+    close = () => this.setState({ dialog: null });
+
+    /** Asks before something that cannot be undone */
+    confirm = (dialog) => this.setState({ dialog });
+
+    onDrop = (event) => {
         event.preventDefault();
-        let packData = event.dataTransfer.getData("local-library-pack");
-        if (!packData) {
-            // Ignore missing node data
-            return;
-        }
-        var data = JSON.parse(packData);
-
-        const driverFormat = this.state.device.metadata.driver;
-        // Which artefact goes to the device is decided in utils/packs. It compares no timestamps and
-        // selects on more than format: nothing records which source a conversion output came from,
-        // and a conversion output can itself be archive, raw or fs.
-        const decision = chooseDropAction(data.packs, driverFormat);
-        const {action, source, cached} = decision;
-        console.log('drop action: %s (source: %o, cached: %o)', action, source, cached);
-
-        if (action === 'none') {
-            // Nothing to transfer
-            return;
-        }
-
-        if (action === 'transfer') {
-            // No identifiable non-converted source is currently in the library, so there is no
-            // current source to compare this against and none to offer for re-conversion
-            console.log('OK, transferring pack: %o', cached);
-            this.doAddToDevice(cached, cached.path);
-            return;
-        }
-
-        if (action === 'convert') {   // No compatible pack: convert the source
-            console.log('pack must be converted for driver: %s', driverFormat);
-            // Ask for enriched raw format preference
-            if (driverFormat === 'raw' && localStorage.getItem(LOCAL_STORAGE_ALLOW_ENRICHED_BINARY_FORMAT) === null) {
-                this.setState({
-                    allowEnrichedDialog: {
-                        show: true,
-                        data: { pack: {...source, format: driverFormat}, format: driverFormat, addToDevice: true }
-                    }
-                });
-            } else {
-                // Pack is converted and stored in the local library, then transferred to the device
-                this.props.convertPackInLibrary(source.uuid, source.path, driverFormat, this.props.settings.allowEnriched, this.context)
-                    .then(path => {
-                        this.doAddToDevice({...source, format: driverFormat}, path);
-                    });
+        this.setState({ filesOver: false });
+        const { dragged } = this.state;
+        if (dragged) {
+            if (dragged.pack && event.target.closest('.stories') && !this.isOnComputer(dragged.pack.uuid)) {
+                this.copy(dragged.pack);
             }
+            this.setState({ dragged: null });
             return;
         }
-
-        // A device-compatible pack exists, and so does a candidate that could be converted into one.
-        // The backend is the only thing that can say whether they correspond: it holds what was
-        // recorded when the conversion was made, and it reads both artefacts to compare. A verdict
-        // it cannot give, for any reason at all, leaves the choice with the user.
-        this.props.verifyConversion(source.path, cached.path)
-            .then(response => response && response.verdict)
-            .catch(e => {
-                console.error('could not verify the conversion, asking rather than assuming', e);
-                return undefined;
-            })
-            .then(verdict => {
-                const verified = applyProvenanceVerdict(decision, verdict);
-                if (verified.action === 'transfer') {
-                    console.log('conversion proven to match the source, transferring: %o', cached);
-                    this.doAddToDevice(cached, cached.path);
-                    return;
-                }
-                console.log('conversion not proven (%s), asking', verified.verdict);
-                this.setState({
-                    confirmConversionDialog: {
-                        show: true,
-                        data: {
-                            pack: {...source, format: driverFormat},
-                            format: driverFormat,
-                            cached,
-                            verdict: verified.verdict
-                        }
-                    }
-                });
-            });
+        this.props.addFiles(Array.from(event.dataTransfer.files));
     };
 
-    doAddToDevice = (data, path, cleanLeftovers = false) => {
-        // A conversion that failed has already been reported, and leaves nothing to transfer
-        if (!path) {
-            return;
-        }
-        // Transfer pack and show progress
-        this.props.addFromLibrary(data.uuid, path, data.format, this.state.device.metadata.driver, this.context, cleanLeftovers)
-            .then(outcome => {
-                if (outcome === LEFTOVERS) {
-                    this.setState({cleanLeftoversDialog: {show: true, data: {pack: data, path}}});
-                }
-            });
-    };
-
-    dismissCleanLeftoversDialog = (clean) => {
-        return () => {
-            const {pack, path} = this.state.cleanLeftoversDialog.data;
-            this.setState({cleanLeftoversDialog: {show: false, data: null}});
-            if (clean) {
-                this.doAddToDevice(pack, path, true);
-            }
-        };
-    };
-
-    dismissEnrichedDialog = (allow) => {
-        return () => {
-            this.props.setAllowEnriched(allow);
-            // Pack is converted and stored in the local library, then transferred to the device
-            this.props.convertPackInLibrary(this.state.allowEnrichedDialog.data.pack.uuid, this.state.allowEnrichedDialog.data.pack.path, this.state.allowEnrichedDialog.data.format, allow, this.context)
-                .then(path => {
-                    if (this.state.allowEnrichedDialog.data.addToDevice) {
-                        return this.doAddToDevice(this.state.allowEnrichedDialog.data.pack, path);
-                    }
-                })
-                .then(() => {
-                    this.setState({
-                        allowEnrichedDialog: {
-                            show: false,
-                            data: null
-                        }
-                    });
-                });
-        }
-    };
-
-    dismissConfirmConversionDialog = (answer) => {
-        return () => {
-            if (answer === 'convert') {
-                // Pack is converted and stored in the local library, then transferred to the device
-                this.props.convertPackInLibrary(this.state.confirmConversionDialog.data.pack.uuid, this.state.confirmConversionDialog.data.pack.path, this.state.confirmConversionDialog.data.format, this.props.settings.allowEnriched, this.context)
-                    .then(path => this.doAddToDevice(this.state.confirmConversionDialog.data.pack, path))
-                    .then(() => {
-                        this.setState({
-                            confirmConversionDialog: {
-                                show: false,
-                                data: null
-                            }
-                        });
-                    });
-            } else if (answer === 'transfer') {
-                // The user decides the existing pack is the one they want. STUdio cannot tell.
-                const cached = this.state.confirmConversionDialog.data.cached;
-                this.doAddToDevice(cached, cached.path);
-                this.setState({
-                    confirmConversionDialog: {
-                        show: false,
-                        data: null
-                    }
-                });
-            } else {
-                this.setState({
-                    confirmConversionDialog: {
-                        show: false,
-                        data: null
-                    }
-                });
-            }
-        }
-    };
-
-    onRemovePackFromDevice = (uuid) => {
-        return () => {
-            this.setState({removingFromDevice: uuid});
-            this.showRemoveFromDeviceConfirmDialog();
-        }
-    };
-
-    doRemovePackFromDevice = () => {
-        this.props.removeFromDevice(this.state.removingFromDevice)
-            .finally(() => {
-                // Always hide confirmation dialog
-                this.dismissRemoveFromDeviceConfirmDialog();
-            });
-    };
-
-    showRemoveFromDeviceConfirmDialog = () => {
-        this.setState({showRemoveFromDeviceConfirmDialog: true});
-    };
-
-    dismissRemoveFromDeviceConfirmDialog = () => {
-        this.setState({showRemoveFromDeviceConfirmDialog: false});
-    };
-
-    getDroppedFile = (event) => {
-        let file = null;
-        if (event.dataTransfer.items) {
-            // Use first file only
-            // If dropped items aren't files, reject them
-            if (event.dataTransfer.items[0].kind === 'file') {
-                file = event.dataTransfer.items[0].getAsFile();
-                console.log('Dropped item file name = ' + file.name);
-            } else {
-                // Ignore non-file item
-                return;
-            }
-        } else {
-            // Use first file only
-            file = event.dataTransfer.files[0];
-            console.log('Dropped file name = ' + file.name);
-        }
-        return file;
-    };
-
-    onDropPackIntoLibrary = (event) => {
+    onDragOver = (event) => {
         event.preventDefault();
-        let packData = event.dataTransfer.getData("device-pack");
-        if (!packData) {
-            // Handle dropped file
-            if (event.dataTransfer.items || event.dataTransfer.files) {
-                let file = this.getDroppedFile(event);
-                this.addPackToLibrary(file);
-            }
-            // Otherwise ignore missing node data / file
-            return;
+        if (!this.state.dragged && !this.state.filesOver && Array.from(event.dataTransfer.types).includes('Files')) {
+            this.setState({ filesOver: true });
         }
-        var data = JSON.parse(packData);
-        
-        // Transfer pack and show progress
-        this.props.addToLibrary(data.uuid, this.state.device.metadata.driver, this.context);
     };
 
-    showAddFileSelector = () => {
-        document.getElementById('upload').click();
+    onDragLeave = (event) => {
+        // Not between two elements of the page
+        if (!event.relatedTarget) {
+            this.setState({ filesOver: false });
+        }
     };
 
-    packAddFileSelected = (event) => {
-        let file = event.target.files[0];
-        this.addPackToLibrary(file);
+    chooseFiles = () => document.getElementById('upload').click();
+
+    filesChosen = (event) => {
+        this.props.addFiles(Array.from(event.target.files));
         // The same file may be chosen again, once repaired for instance
         event.target.value = '';
     };
 
-    addPackToLibrary = (file) => {
-        const { t } = this.props;
-        if (!file) {
-            return;
-        }
-        // Its type depends on what is installed on the computer: its name is enough
-        if (!/\.(zip|pack)$/i.test(file.name)) {
-            toast.error(t('toasts.library.packFileWrongType'));
-            return;
-        }
-        this.props.uploadPackToLibrary(file.name, file);
-    };
+    isOnComputer = (uuid) => this.props.library.packs.some(group => group.uuid === uuid);
 
-    onConvertLibraryPack = (pack, format) => {
-        return () => {
-            if (format === 'raw' && localStorage.getItem(LOCAL_STORAGE_ALLOW_ENRICHED_BINARY_FORMAT) === null) {
-                // Ask for enriched raw format preference
-                this.setState({
-                    allowEnrichedDialog: {
-                        show: true,
-                        data: { pack, format, addToDevice: false }
-                    }
-                });
+    copy = (pack) => this.props.addToLibrary(pack.uuid, this.props.device.metadata.driver, this.context);
+
+    copyAll = async () => {
+        const missing = this.props.device.packs.filter(pack => !this.isOnComputer(pack.uuid));
+        for (const pack of missing) {
+            // Unplugged, or something is wrong: it has been said once, which is enough
+            if (!this.props.device.metadata || !await this.copy(pack)) {
                 return;
             }
-            // Pack is converted and stored in the local library
-            this.props.convertPackInLibrary(pack.uuid, pack.path, format, this.props.settings.allowEnriched, this.context);
         }
     };
 
-    onEditLibraryPack = (pack) => {
-        return () => {
-            this.props.editLibraryPack(pack);
+    moveOnDevice = (from, to) => {
+        const uuids = this.props.device.packs.map(pack => pack.uuid);
+        uuids.splice(to, 0, ...uuids.splice(from, 1));
+        this.props.reorderOnDevice(uuids);
+    };
+
+    create = () => {
+        this.close();
+        this.props.createStory(this.state.title.trim());
+    };
+
+    renderDialog() {
+        const { t } = this.props;
+        const { dialog } = this.state;
+        if (dialog.type === 'create') {
+            return <Modal id="create"
+                          title={t('home.create.title')}
+                          content={<>
+                              <form onSubmit={event => { event.preventDefault(); this.create(); }}>
+                                  <label htmlFor="new-title">{t('home.create.name')}</label>
+                                  <input id="new-title" type="text" className="field" value={this.state.title} onChange={event => this.setState({ title: event.target.value })}/>
+                              </form>
+                              <p className="soft">{t('home.create.hint')}</p>
+                              <button type="button" className="link" onClick={() => { this.close(); this.props.loadSample(); }}>{t('home.create.sample')}</button>
+                          </>}
+                          buttons={[
+                              { label: t('dialogs.shared.cancel'), onClick: this.close },
+                              { label: t('home.create.create'), onClick: this.create }
+                          ]}
+                          onClose={this.close}/>;
         }
-    };
+        return <Modal id={'confirm-' + dialog.type}
+                      title={dialog.title}
+                      content={<p>{dialog.content}</p>}
+                      buttons={[
+                          { label: t('dialogs.shared.cancel'), onClick: this.close },
+                          { label: dialog.label, danger: true, onClick: () => { this.close(); dialog.action(); } }
+                      ]}
+                      onClose={this.close}/>;
+    }
 
-    onRemovePackFromLibrary = (path) => {
-        return () => {
-            this.setState({removingFromLibrary: path});
-            this.showRemoveFromLibraryConfirmDialog();
+    renderSheet() {
+        const { t, device } = this.props;
+        const selection = this.selection();
+        if (!selection) {
+            return null;
         }
-    };
-
-    doRemovePackFromLibrary = () => {
-        this.props.removeFromLibrary(this.state.removingFromLibrary)
-            .finally(() => {
-                // Always hide confirmation dialog
-                this.dismissRemoveFromLibraryConfirmDialog();
-            });
-    };
-
-    showRemoveFromLibraryConfirmDialog = () => {
-        this.setState({showRemoveFromLibraryConfirmDialog: true});
-    };
-
-    dismissRemoveFromLibraryConfirmDialog = () => {
-        this.setState({showRemoveFromLibraryConfirmDialog: false});
-    };
-
-    isPackDraggable = (pack) => {
-        return !pack.official;
-    };
-
-    onCreateNewPackInEditor = (e) => {
-        e.preventDefault();
-        this.props.createPackInEditor();
-    };
-
-    onOpenSamplePackInEditor = (e) => {
-        e.preventDefault();
-        this.props.loadSampleInEditor();
-    };
+        if (selection.where === 'device') {
+            const { pack } = selection;
+            const index = device.packs.indexOf(pack);
+            const name = titleOf(pack) || t('home.untitled');
+            const onComputer = this.isOnComputer(pack.uuid);
+            return <DeviceStorySheet key={pack.uuid} t={t} pack={pack} index={index} count={device.packs.length} onComputer={onComputer}
+                                     onCopy={() => this.copy(pack)}
+                                     onMove={to => this.moveOnDevice(index, to)}
+                                     onRemove={() => this.confirm({
+                                         type: 'remove-from-device',
+                                         title: t('home.device.removeTitle', { title: name }),
+                                         content: t(onComputer ? 'home.device.removeKept' : 'home.device.removeLost'),
+                                         label: t('home.device.remove'),
+                                         action: () => this.props.removeFromDevice(pack.uuid)
+                                     })}/>;
+        }
+        const { group } = selection;
+        const name = titleOf(mainPack(group.packs)) || t('home.untitled');
+        const onDevice = device.packs.some(pack => pack.uuid === group.uuid);
+        const askToRemove = (packs) => this.confirm({
+            type: 'remove',
+            title: packs.length === group.packs.length ? t('home.removeTitle', { title: name }) : t('home.removeFileTitle'),
+            content: packs.length === group.packs.length ? t(onDevice ? 'home.removeKept' : 'home.removeLost') : packs[0].path,
+            label: t('home.remove'),
+            action: () => this.props.removeStory(packs)
+        });
+        return <StorySheet key={group.uuid} t={t} group={group} device={device.metadata}
+                           onEdit={this.props.edit}
+                           onListen={this.props.listen}
+                           onSend={() => this.context.send(group)}
+                           onExport={this.props.exportStory}
+                           onDuplicate={this.props.duplicate}
+                           onRemove={() => askToRemove(group.packs)}
+                           onRemoveFile={file => askToRemove([file])}
+                           onConvert={(file, format) => this.props.convert(file.uuid, file.path, format, this.props.settings.allowEnriched, this.context)}/>;
+    }
 
     render() {
-        const { t } = this.props;
-        let storagePercentage = null;
-        let storageStatus = null;
-        if (this.state.device.metadata) {
-            storagePercentage = (100.00 * this.state.device.metadata.storage.taken / this.state.device.metadata.storage.size).toFixed(0) ;
-            if ( storagePercentage > 90 ) {
-                storageStatus = "critical";
-            } else if (storagePercentage > 75 ) {
-                storageStatus = "warning";
-            } else { storageStatus = ""; }
-            storagePercentage = storagePercentage + '%';
-        }
-        let defaultImage = 'data:image/png;base64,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';
+        const { t, library, device } = this.props;
+        const { dragged, filesOver, dialog, search } = this.state;
+        const selection = this.selection();
+        const visible = this.visible();
+        const onDevice = new Set(device.packs.map(pack => pack.uuid));
+        const isEmpty = library.metadata && library.packs.length === 0;
         return (
-            <div className="pack-library">
-
-                {this.state.showRemoveFromDeviceConfirmDialog &&
-                <Modal id="confirm-device-pack-remove"
-                       title={t('dialogs.library.removeFromDevice.title')}
-                       content={<p>{t('dialogs.library.removeFromDevice.content')}</p>}
-                       buttons={[
-                           { label: t('dialogs.shared.no'), onClick: this.dismissRemoveFromDeviceConfirmDialog},
-                           { label: t('dialogs.shared.yes'), onClick: this.doRemovePackFromDevice}
-                       ]}
-                       onClose={this.dismissRemoveFromDeviceConfirmDialog}
-                />}
-                {this.state.showRemoveFromLibraryConfirmDialog &&
-                <Modal id="confirm-library-pack-remove"
-                       title={t('dialogs.library.removeFromLibrary.title')}
-                       content={<p>{t('dialogs.library.removeFromLibrary.content')}</p>}
-                       buttons={[
-                           { label: t('dialogs.shared.no'), onClick: this.dismissRemoveFromLibraryConfirmDialog},
-                           { label: t('dialogs.shared.yes'), onClick: this.doRemovePackFromLibrary}
-                       ]}
-                       onClose={this.dismissRemoveFromLibraryConfirmDialog}
-                />}
-                {this.state.allowEnrichedDialog.show &&
-                <Modal id="ask-allow-enriched"
-                       title={t('dialogs.library.askAllowEnriched.title')}
-                       content={<div dangerouslySetInnerHTML={{__html: t('dialogs.library.askAllowEnriched.content')}} ></div>}
-                       buttons={[
-                           { label: t('dialogs.shared.no'), onClick: this.dismissEnrichedDialog(false)},
-                           { label: t('dialogs.shared.yes'), onClick: this.dismissEnrichedDialog(true)}
-                       ]}
-                       onClose={this.dismissEnrichedDialog(false)}
-                />}
-                {this.state.confirmConversionDialog.show &&
-                <Modal id="ask-confirm-conversion"
-                       title={t('dialogs.library.askConfirmConversion.title')}
-                       content={<>
-                           <p>{t(this.state.confirmConversionDialog.data.verdict === 'MISMATCH'
-                               ? 'dialogs.library.askConfirmConversion.contentMismatch'
-                               : 'dialogs.library.askConfirmConversion.content')}</p>
-                           {/* Which is which: an edited story and the one it comes from look alike */}
-                           <ol className="pack-versions">
-                               {[['convertDetails', this.state.confirmConversionDialog.data.pack], ['transferDetails', this.state.confirmConversionDialog.data.cached]].map(([details, pack]) =>
-                                   <li key={details}><strong>{pack.title || pack.uuid}</strong>, {t('dialogs.library.askConfirmConversion.' + details, {
-                                       path: pack.path,
-                                       date: new Date(pack.timestamp).toLocaleString()
-                                   })}</li>)}
-                           </ol>
-                       </>}
-                       buttons={[
-                           { label: t('dialogs.library.askConfirmConversion.cancel'), onClick: this.dismissConfirmConversionDialog('cancel')},
-                           { label: t('dialogs.library.askConfirmConversion.transfer'), onClick: this.dismissConfirmConversionDialog('transfer')},
-                           { label: t('dialogs.library.askConfirmConversion.convert'), onClick: this.dismissConfirmConversionDialog('convert')}
-                       ]}
-                       onClose={this.dismissConfirmConversionDialog('cancel')}
-                />}
-
-                {/* Ask before removing what an interrupted transfer left on the device */}
-                {this.state.cleanLeftoversDialog.show &&
-                <Modal id="ask-clean-leftovers"
-                       title={t('dialogs.library.askCleanLeftovers.title')}
-                       content={<div dangerouslySetInnerHTML={{__html: t('dialogs.library.askCleanLeftovers.content')}} ></div>}
-                       buttons={[
-                           { label: t('dialogs.library.askCleanLeftovers.cancel'), onClick: this.dismissCleanLeftoversDialog(false)},
-                           { label: t('dialogs.library.askCleanLeftovers.clean'), onClick: this.dismissCleanLeftoversDialog(true)}
-                       ]}
-                       onClose={this.dismissCleanLeftoversDialog(false)}
-                />}
-
-                {/* Device view, if plugged */}
-                {this.state.device.metadata && <div className="plugged-device">
-                    <div className="header">
-                        <h4>{t('library.device.title')}</h4>
-                        <div className="header-uuid" title={this.state.device.metadata.uuid}><strong>{t('library.device.uuid')}</strong> {this.state.device.metadata.uuid}</div>
-                        <div><strong>{t('library.device.serial')}</strong> {this.state.device.metadata.serial || '-'}</div>
-                        <div><strong>{t('library.device.firmware')}</strong> {this.state.device.metadata.firmware || '-'}</div>
-                        <div><strong>{t('library.device.sdcardsize')}</strong> { (this.state.device.metadata.storage.size / 1073741824 ).toFixed(1) || '-'} {t('library.device.sdcardunit')}</div>
-                        <div><strong>{t('library.device.packs.length')}</strong> { this.state.device.packs.length || '-' }</div>
-                        {this.state.device.metadata.error && <p><strong>DEVICE HAS ERRORS</strong></p>}
-                        <div className="progress">
-                            <div className={`progress-bar ${storageStatus}`} role="progressbar" style={{width: storagePercentage}} aria-valuenow={this.state.device.metadata.storage.taken} aria-valuemin="0" aria-valuemax={this.state.device.metadata.storage.size}>{storagePercentage}</div>
+            <div className="home" onDrop={this.onDrop} onDragOver={this.onDragOver} onDragLeave={this.onDragLeave}>
+                {dialog && this.renderDialog()}
+                <header className="bar">
+                    <h1>Lunii Stoudio</h1>
+                    <div className="spacer"/>
+                    <label className="search">
+                        <Icon name="search"/>
+                        <input type="search" value={search} placeholder={t('home.search')} aria-label={t('home.search')} onChange={event => this.setState({ search: event.target.value })}/>
+                    </label>
+                    <input type="file" id="upload" multiple accept=".zip,.pack" hidden onChange={this.filesChosen}/>
+                    <button type="button" className="button" onClick={this.chooseFiles}>{t('home.addFile')}</button>
+                    <button type="button" className="button main" onClick={() => this.setState({ dialog: { type: 'create' }, title: '' })}>{t('home.createStory')}</button>
+                    <button type="button" className="button round" title={t('dialogs.settings.title')} aria-label={t('dialogs.settings.title')} onClick={this.context.openSettings}><Icon name="settings"/></button>
+                </header>
+                <div className={`columns ${selection ? '' : 'without-sheet'}`}>
+                    <DevicePanel dragged={dragged}
+                                 onDrag={each => this.setState({ dragged: each })}
+                                 onSend={group => { this.setState({ dragged: null }); this.context.send(group); }}
+                                 selected={selection && selection.pack && selection.pack.uuid}
+                                 onSelect={uuid => this.select('device', uuid)}
+                                 missingOnComputer={device.packs.filter(pack => !this.isOnComputer(pack.uuid)).length}
+                                 onCopyAll={this.copyAll}/>
+                    <main className={`panel stories ${filesOver || (dragged && dragged.pack) ? 'target' : ''}`}>
+                        <h2>{t('home.title')}</h2>
+                        {isEmpty && <p className="soft">{t('home.empty')}</p>}
+                        {search && visible.length === 0 && <p className="soft">{t('home.notFound')}</p>}
+                        <div className="cards">
+                            {visible.map(group => <StoryCard key={group.uuid} t={t} group={group}
+                                                             selected={!!selection && selection.group === group}
+                                                             onDevice={onDevice.has(group.uuid)}
+                                                             onSelect={() => this.select('library', group.uuid)}
+                                                             onEdit={() => this.props.edit(mainPack(group.packs))}
+                                                             onDragStart={event => { event.dataTransfer.setData('text/plain', titleOf(group.packs[0])); this.setState({ dragged: { group } }); }}
+                                                             onDragEnd={() => this.setState({ dragged: null })}/>)}
+                            {!search && <button type="button" className="card empty" onClick={this.chooseFiles}><span><b aria-hidden="true">+</b>{t('home.dropFile')}</span></button>}
                         </div>
-                    </div>
-                    <div className={`device-dropzone ${this.state.dragging !== null ? 'highlighted-dropzone' : ''}`}
-                         onDrop={this.onDropPackIntoDevice}
-                         onDragOver={event => { event.preventDefault(); }}
-                         onDragLeave={event => {
-                             // Get the location of the dropzone
-                             var rect = event.target.closest('.device-dropzone').getBoundingClientRect();
-                             // Check whether the mouse coordinates are outside the dropzone rectangle
-                             if(event.clientX > rect.left + rect.width || event.clientX < rect.left || event.clientY > rect.top + rect.height || event.clientY < rect.top) {
-                                 console.log("Reset reorder to beforeReordering: %o", this.state.beforeReordering);
-                                 this.setState({
-                                     device: {
-                                         ...this.state.device,
-                                         packs: [...this.state.beforeReordering]
-                                     }
-                                 });
-                             }
-                         }}>
-                        {this.state.device.packs.length === 0 && <div className="empty">{t('library.device.empty')}</div>}
-                        {this.state.device.packs.length > 0 && <div className="pack-grid">
-                            {this.state.device.packs.map((pack,idx) =>
-                                <div key={pack.uuid}
-                                     draggable={true}
-                                     className={`pack-tile pack-${pack.format} pack-draggable ${pack.nightModeAvailable && 'pack-night-mode'}`}
-                                     onDragStart={event => {
-                                         event.dataTransfer.setData("device-pack", JSON.stringify(pack));
-                                         this.setState({dragging: "device-pack", reordering: pack, beforeReordering: [...this.state.device.packs]});
-                                     }}
-                                     onDragEnter={event => {
-                                         let data = this.state.reordering;
-                                         if (data && data.uuid !== pack.uuid) {
-                                             let reordered = this.state.device.packs;
-                                             let draggedIndex = reordered.findIndex(p => p.uuid === data.uuid);
-                                             if (draggedIndex < idx) {
-                                                 // Going down, place dragged item right after the dragged-over pack
-                                                 reordered.splice(idx + 1, 0, reordered[draggedIndex]);
-                                                 reordered.splice(draggedIndex, 1);
-                                             }
-                                             if (draggedIndex > idx) {
-                                                 // Going up, place dragged item right before the dragged-over pack
-                                                 reordered.splice(idx, 0, reordered[draggedIndex]);
-                                                 reordered.splice(++draggedIndex, 1);
-                                             }
-                                             this.setState({
-                                                 device: {
-                                                     ...this.state.device,
-                                                     packs: reordered
-                                                 }
-                                             });
-                                         }
-                                     }}
-                                     onDragEnd={event => {
-                                         // Reorder on device only if order changed
-                                         if (this.state.beforeReordering.reduce((acc,p)=>acc+','+p.uuid, '') !== this.state.device.packs.reduce((acc,p)=>acc+','+p.uuid, '')) {
-                                             console.log("Order changed, reordering...");
-                                             let uuids = this.state.device.packs.map(p => p.uuid);
-                                             this.props.reorderOnDevice(uuids);
-                                         }
-                                         this.setState({dragging: null,  reordering: null});
-                                     }}>
-                                    <div className="pack-format">
-                                        <span>{t(`library.format.${pack.format}`)}</span>
-                                    </div>
-                                    <div className="pack-thumb" title={pack.nightModeAvailable && t('library.nightMode')}>
-                                        <img src={pack.image || defaultImage} alt="" width="128" height="128" draggable={false} />
-                                        <div className="pack-version"><span>{`v${pack.version}`}</span></div>
-                                        {pack.official && <div className="pack-ribbon"><span>{t('library.official')}</span></div>}
-                                    </div>
-                                    <div className="pack-title">
-                                        <span title={pack.uuid}>{pack.title && pack.title !== "MISSING_PACK_TITLE" ? pack.title : pack.uuid}</span>&nbsp;
-                                    </div>
-                                    <div className="pack-actions">
-                                        <button className="pack-action" onClick={this.onRemovePackFromDevice(pack.uuid)}>
-                                            <span className="glyphicon glyphicon-trash"
-                                                  title={t('library.device.removePack')} />
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>}
-                    </div>
-                </div>}
-                {/* Local pack library */}
-                {this.state.library && <div className="local-library">
-                    <div className="header">
-                        <h4>{t('library.local.title')}</h4>
-                        {this.state.library.metadata && <div><strong>{t('library.local.path')}</strong> {this.state.library.metadata.path}</div>}
-                        <div><strong>{t('library.local.packs.length')}</strong> { this.state.library.packs.length || '-' }</div>
-                        <input type="file" id="upload" style={{visibility: 'hidden', position: 'absolute'}} onChange={this.packAddFileSelected} />
-                        <span title={t('library.local.addPack')} className="btn btn-default glyphicon glyphicon-import" onClick={this.showAddFileSelector}/>
-                        <div className="editor-actions">
-                            <p><button className="library-action" onClick={this.onCreateNewPackInEditor}>{t('library.local.empty.link1')}</button> <button className="library-action" onClick={this.onOpenSamplePackInEditor}>{t('library.local.empty.link2')}</button> {t('library.local.empty.suffix')}</p>
-                        </div>
-                    </div>
-                    <div className={`library-dropzone ${this.state.dragging === 'device-pack' ? 'highlighted-dropzone' : ''}`}
-                         onDrop={this.onDropPackIntoLibrary}
-                         onDragOver={event => { event.preventDefault(); }}>
-                        {this.state.library.packs.length === 0 && <div className="empty">
-                            <p>{t('library.local.empty.header')}</p>
-                        </div>}
-                        {this.state.library.packs.length > 0 && <div className="pack-grid">
-                            {this.state.library.packs.map(group =>
-                                <div key={group.uuid}
-                                     title={group.uuid}
-                                     draggable={this.isPackDraggable(group.packs[0])}
-                                     className={`pack-tile ${this.isPackDraggable(group.packs[0]) ? 'pack-draggable' : 'pack-not-draggable'} ${group.packs[0].nightModeAvailable && 'pack-night-mode'}`}
-                                     onDragStart={event => {
-                                         // Drag first pack
-                                         event.dataTransfer.setDragImage(event.target.querySelector('.pack-entry'), 0, 0);
-                                         event.dataTransfer.setData("local-library-pack", JSON.stringify(group));
-                                         this.setState({dragging: "local-library-pack"});
-                                     }}
-                                     onDragEnd={event => {
-                                         this.setState({dragging: null});
-                                     }}>
-                                    <div className="pack-left">
-                                        <div className="pack-title">
-                                            <span>{group.packs[0].title && group.packs[0].title !== "MISSING_PACK_TITLE" ? group.packs[0].title : group.uuid}</span>&nbsp;
-                                        </div>
-                                        <div className="pack-thumb" title={group.packs[0].nightModeAvailable && t('library.nightMode')}>
-                                            <img src={group.packs[0].image || defaultImage} alt="" width="128" height="128" draggable={false} />
-                                            {group.packs[0].official && <div className="pack-ribbon"><span>{t('library.official')}</span></div>}
-                                        </div>
-                                    </div>
-                                    <div className="pack-right">
-                                        {group.packs.map((p,idx) => {
-                                            return <div key={p.path} title={p.path} className={`pack-entry pack-${p.format} ${idx === 0 && 'latest'}`}>
-                                                <div className="pack-filename">
-                                                    {p.format === 'archive' && <span role="img" aria-label="archive" title={t('library.format.archive')}>&#x1f5dc;</span>}
-                                                    {p.format === 'raw' && <span role="img" aria-label="raw" title={t('library.format.raw')}>&#x1f4e6;</span>}
-                                                    {p.format === 'fs' && <span role="img" aria-label="fs" title={t('library.format.fs')}>&#x1f4c2;</span>}
-                                                    {p.path}
-                                                </div>
-                                                <div className="pack-version"><span>{`v${p.version}`}</span></div>
-                                                <div className="pack-actions">
-                                                    <button className="pack-action" onClick={this.onEditLibraryPack(p)}>
-                                                        <span className="glyphicon glyphicon-edit" title={t('library.local.editPack')} />
-                                                    </button>
-                                                    {p.format !== 'archive' && <button className="pack-action" onClick={this.onConvertLibraryPack(p, 'archive')}>
-                                                        <span role="img" aria-label="to archive" title={t('library.local.convertPackToArchive')}>&#10132;&#x1f5dc;</span>
-                                                    </button>}
-                                                    {p.format === 'archive' && <>
-                                                        <button className="pack-action" onClick={this.onConvertLibraryPack(p, 'raw')}>
-                                                            <span role="img" aria-label="to raw" title={t('library.local.convertPackToRaw')}>&#10132;&#x1f4e6;</span>
-                                                        </button>
-                                                        <button className="pack-action" onClick={this.onConvertLibraryPack(p, 'fs')}>
-                                                            <span role="img" aria-label="to fs" title={t('library.local.convertPackToFs')}>&#10132;&#x1f4c2;</span>
-                                                        </button>
-                                                    </>}
-                                                    <button className="pack-action" onClick={this.onRemovePackFromLibrary(p.path)}>
-                                                        <span className="glyphicon glyphicon-trash" title={t('library.local.removePack')} />
-                                                    </button>
-                                                </div>
-                                            </div>;
-                                        })}
-                                    </div>
-                                </div>
-                            )}
-                        </div>}
-                    </div>
-                </div>}
+                    </main>
+                    {this.renderSheet()}
+                </div>
             </div>
         );
     }
@@ -655,30 +289,26 @@ class PackLibrary extends React.Component {
 
 PackLibrary.contextType = AppContext;
 
-const mapStateToProps = (state, ownProps) => ({
+const mapStateToProps = (state) => ({
     device: state.device,
     library: state.library,
-    settings: state.settings
+    settings: state.settings,
+    lastEdited: state.editor.diagram && state.editor.diagram.getEntryPoint() && state.editor.diagram.getEntryPoint().getUuid()
 });
 
-const mapDispatchToProps = (dispatch, ownProps) => ({
-    addFromLibrary: (uuid, path, format, driver, context, cleanLeftovers) => dispatch(actionAddFromLibrary(uuid, path, format, driver, context, ownProps.t, cleanLeftovers)),
-    removeFromDevice: (uuid) => dispatch(actionRemoveFromDevice(uuid, ownProps.t)),
-    reorderOnDevice: (uuids) => dispatch(actionReorderOnDevice(uuids, ownProps.t)),
-    addToLibrary: (uuid, driver, context) => dispatch(actionAddToLibrary(uuid, driver, context, ownProps.t)),
-    editLibraryPack: (pack) => dispatch(actionEditLibraryPack(pack, ownProps.t)),
-    convertPackInLibrary: (uuid, path, format, allowEnriched, context) => dispatch(actionConvertInLibrary(uuid, path, format, allowEnriched, context, ownProps.t)),
-    removeFromLibrary: (path) => dispatch(actionRemoveFromLibrary(path, ownProps.t)),
-    uploadPackToLibrary: (path, packData) => dispatch(actionUploadToLibrary(null, path, packData, ownProps.t)),
-    verifyConversion: (sourcePath, convertedPath) => verifyConversion(sourcePath, convertedPath),
-    createPackInEditor: () => dispatch(actionCreatePackInEditor(ownProps.t)),
-    loadSampleInEditor: () => dispatch(actionLoadSampleInEditor(ownProps.t)),
-    setAllowEnriched: (allowEnriched) => dispatch(setAllowEnriched(allowEnriched))
+const mapDispatchToProps = (dispatch, { t }) => ({
+    addFiles: (files) => dispatch(actionAddFiles(files, t)),
+    addToLibrary: (uuid, driver, context) => dispatch(actionAddToLibrary(uuid, driver, context, t)),
+    convert: (uuid, path, format, allowEnriched, context) => dispatch(actionConvertInLibrary(uuid, path, format, allowEnriched, context, t)),
+    createStory: (title) => dispatch(actionCreatePackInEditor(title, t)),
+    duplicate: (pack) => dispatch(actionDuplicate(pack, t)),
+    edit: (pack) => dispatch(actionEditLibraryPack(pack, t)),
+    exportStory: (pack) => dispatch(actionExport(pack, t)),
+    listen: (pack) => dispatch(actionListen(pack, t)),
+    loadSample: () => dispatch(actionLoadSampleInEditor(t)),
+    removeFromDevice: (uuid) => dispatch(actionRemoveFromDevice(uuid, t)),
+    removeStory: (packs) => dispatch(actionRemoveStory(packs, t)),
+    reorderOnDevice: (uuids) => dispatch(actionReorderOnDevice(uuids, t))
 });
 
-export default withTranslation()(
-    connect(
-        mapStateToProps,
-        mapDispatchToProps
-    )(PackLibrary)
-)
+export default withTranslation()(connect(mapStateToProps, mapDispatchToProps)(PackLibrary));

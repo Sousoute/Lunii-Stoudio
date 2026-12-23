@@ -13,8 +13,6 @@ const initialState = {
     },
     diagram: null,
     options: {
-        translucent: false,
-        overlay: true,
         autoplay: true
     }
 };

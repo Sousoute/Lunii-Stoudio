@@ -41,7 +41,9 @@ export function verifyDiagram(model, t) {
                 if (!lost && !node.getImage() && !node.getAudio()) {
                     report(node, 'assets', t('editor.verify.errors.assets'));
                 }
-                if (node.okPort && linksOf(node.okPort).length !== 1) {
+                // A story may be the end of it: this is how those that hold a single one are made
+                const isEnding = node.getType() === 'stage' && node.getControls().pause && !node.getControls().ok;
+                if (node.okPort && linksOf(node.okPort).length !== 1 && !isEnding) {
                     report(node, 'okPort', t('editor.verify.errors.okPort'));
                 }
                 // Without a start, there is nowhere to go back to

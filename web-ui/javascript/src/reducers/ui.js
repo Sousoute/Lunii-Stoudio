@@ -5,7 +5,9 @@
  */
 
 const initialState = {
-    shown: null
+    shown: null,
+    // See setBusy
+    busy: null
 };
 
 const ui = (state = initialState, action) => {
@@ -14,6 +16,8 @@ const ui = (state = initialState, action) => {
             return { ...state, shown: 'library' };
         case 'SHOW_EDITOR':
             return { ...state, shown: 'editor' };
+        case 'SET_BUSY':
+            return { ...state, busy: action.busy };
         default:
             return state
     }

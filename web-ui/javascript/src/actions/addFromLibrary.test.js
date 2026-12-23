@@ -148,7 +148,7 @@ describe('actionAddFromLibrary', () => {
         const dispatch = jest.fn();
         const channel = fakeChannel({ open: true });
         const run = cleanLeftovers => actionAddFromLibrary('uuid-1', 'pack.zip', 'fs', 'fs',
-            { channel }, t, cleanLeftovers)(dispatch);
+            { channel }, t, { cleanLeftovers })(dispatch);
         deviceService.addFromLibrary.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'LEFTOVERS' }));
 
         expect(await run()).toBe('LEFTOVERS');
@@ -163,6 +163,25 @@ describe('actionAddFromLibrary', () => {
         expect(deviceService.addFromLibrary).toHaveBeenLastCalledWith('uuid-1', 'pack.zip', true);
         channel.emit('storyteller.transfer.tid.done', { success: true });
         expect(lastRenderKey()).toBe('toasts.device.added');
+    });
+
+    it('what the device already has is only removed when it has to be replaced', async () => {
+        const run = options => actionAddFromLibrary('uuid-1', 'pack.zip', 'fs', 'fs', { channel: fakeChannel({ open: false }) }, t, options)(jest.fn());
+        deviceService.addFromLibrary.mockResolvedValue({ transferId: 'tid' });
+
+        await run();
+        expect(deviceService.removeFromDevice).not.toHaveBeenCalled();
+
+        deviceService.removeFromDevice.mockResolvedValue({ success: true });
+        await run({ replace: true });
+        expect(deviceService.removeFromDevice).toHaveBeenCalledWith('uuid-1');
+        expect(deviceService.addFromLibrary).toHaveBeenCalledTimes(2);
+
+        // Nothing is sent when the place could not be made
+        deviceService.removeFromDevice.mockRejectedValue(new Error('refused'));
+        await run({ replace: true });
+        expect(deviceService.addFromLibrary).toHaveBeenCalledTimes(2);
+        expect(lastRenderKey()).toBe('toasts.device.addingFailed');
     });
 
     it('a successful transfer leaves no error detail behind', async () => {

@@ -7,7 +7,9 @@
 const initialState = {
     diagram: null,
     filename: '',
-    errors: {}
+    errors: {},
+    // See setEditorSaving
+    saving: 'saved'
 };
 
 const editor = (state = initialState, action) => {
@@ -18,10 +20,13 @@ const editor = (state = initialState, action) => {
                 diagram: action.diagram,
                 filename: (action.filename || ''),
                 // Those of another story mean nothing here
-                errors: action.diagram === state.diagram ? state.errors : initialState.errors
+                errors: action.diagram === state.diagram ? state.errors : initialState.errors,
+                saving: 'saved'
             };
         case 'SET_EDITOR_FILENAME':
             return { ...state, filename: (action.filename || '') };
+        case 'SET_EDITOR_SAVING':
+            return { ...state, saving: action.saving };
         case 'SET_DIAGRAM_ERRORS':
             return { ...state, errors: action.errors };
         default:

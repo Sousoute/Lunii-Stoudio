@@ -20,7 +20,7 @@ Un seul fichier, rien à installer, pas même Java.
    `chmod +x Lunii-Stoudio-*.AppImage`).
 3. **Double-cliquez** dessus. L'application s'ouvre dans sa propre fenêtre.
 
-Pour quitter, fermez la fenêtre. Si une histoire n'est pas enregistrée, l'application vous le demande ;
+Pour quitter, fermez la fenêtre. Les derniers changements sont enregistrés ;
 si un transfert est en cours, elle le termine d'abord. (La version 1.0 s'appelait STUdio et s'ouvrait dans
 le navigateur.)
 
@@ -32,26 +32,30 @@ Si votre système répond que FUSE est absent, installez le paquet `fuse3`, ou l
 
 ## Modifier ou réparer une histoire
 
-Le bouton « Modifier » est sur **toutes** les histoires de la bibliothèque, quel que soit leur format, y
-compris celles copiées depuis la Lunii.
+![Vos histoires, et la Lunii branchée](docs/images/accueil.png)
 
-Une histoire abîmée s'ouvre aussi. Le panneau **« À réparer »** donne la liste de ce qui ne va pas : une
-histoire annoncée par un menu et absente, un son ou une image qui manque, un choix qui ne mène à rien.
-Cliquez sur une ligne pour aller à l'endroit concerné ; elle disparaît quand c'est réparé.
+Double-cliquez sur une histoire, quel que soit son format, y compris celles copiées depuis la Lunii. Vous
+voyez les images entre lesquelles l'enfant choisit, dans l'ordre : cliquez sur l'une d'elles pour changer
+son image, son titre dit à voix haute ou son histoire, avec un fichier ou au micro. Glissez-la pour la
+déplacer.
 
-Une histoire incomplète n'est pas envoyée sur la Lunii tant qu'elle n'est pas réparée et enregistrée : un
-son absent y donnait une scène muette, sans avertissement.
+![Les images d'une histoire, et ce qu'il y a derrière l'une d'elles](docs/images/modifier.png)
 
+Une histoire abîmée s'ouvre aussi. Ce qui manque est en rouge, et « Me le montrer » vous y emmène.
 L'application ne peut pas retrouver un son qui n'est plus dans le fichier : c'est à vous de l'ajouter, ou
-de supprimer le choix qui y menait.
+de retirer l'image qui y menait. Elle vous prévient si vous envoyez une histoire incomplète.
 
-À l'enregistrement, une histoire au format archive prend la place de l'ancienne, après confirmation. Pour
-les deux autres formats, l'original est conservé et la version modifiée s'ajoute à côté.
+Tout s'enregistre tout seul, et « Annuler » revient en arrière. Une histoire au format archive est modifiée
+sur place : pour garder l'ancienne, faites-en d'abord une copie (« Plus d'options », à l'accueil). Pour les
+deux autres formats, l'original est conservé et la version modifiée s'ajoute à côté.
+
+« Voir le schéma » montre tout ce dont l'histoire est faite, pour celles dont la forme est particulière.
 
 ## Ce que ce dépôt ajoute
 
 - **Une bibliothèque qui s'affiche vite** : 100 histoires en moins d'une seconde, contre une trentaine
   auparavant (mesuré sur une même machine, avec des miniatures de 400 Ko).
+- **Un affichage repensé** : couvertures, glisser-déposer, micro, enregistrement automatique.
 - **Une vraie fenêtre sous Linux** : plus besoin de navigateur, ni d'Internet.
 - **Toutes les histoires se modifient**, même abîmées, voir [ci-dessus](#modifier-ou-réparer-une-histoire).
 - **Un transfert interrompu se rattrape** : Lunii Stoudio propose de nettoyer les restes et de recommencer. Il

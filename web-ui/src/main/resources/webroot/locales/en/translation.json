@@ -1,61 +1,22 @@
 {
   "header": {
-    "welcome": "Welcome to Lunii Stoudio",
     "buttons": {
-      "library": "Pack library",
-      "editor": "Pack editor",
-      "settings": "Settings",
       "quit": "Quit Lunii Stoudio"
     }
   },
   "library": {
     "device": {
-      "title": "DEVICE",
       "uuid": "UUID:",
       "serial": "Serial number:",
-      "firmware": "Firmware version:",
-      "empty": "No story packs in device, yet.",
-      "removePack": "Remove this story pack from device",
-      "sdcardsize": "SD card size:",
-      "sdcardunit": "GB",
-      "packs": {
-        "length": "Number of packs:"
-      }
+      "firmware": "Firmware version:"
     },
-    "local": {
-      "title": "LOCAL LIBRARY",
-      "path": "Path:",
-      "packs": {
-        "length": "Number of packs:"
-      },
-      "empty": {
-        "header": "No story packs in library, yet.",
-        "link1": "Create a new story pack",
-        "link2": "or view an example pack",
-        "suffix": " in the editor."
-      },
-      "convertPackToArchive": "Convert this story pack to (editable) archive format",
-      "convertPackToRaw": "Convert this story pack to raw format (v1.x)",
-      "convertPackToFs": "Convert this story pack to FS format (v2.x)",
-      "editPack": "Edit this story",
-      "removePack": "Remove this story pack from library",
-      "addPack": "Add a story pack to the library"
-    },
-    "official": "Official",
     "format": {
-      "archive": "Archive (editable)",
-      "raw": "Raw (v1.x)",
-      "fs": "FS (v2.x)"
-    },
-    "nightMode": "Night mode available"
+      "archive": "editable",
+      "raw": "older Lunii",
+      "fs": "recent Lunii"
+    }
   },
   "editor": {
-    "actions": {
-      "save": "Save pack to library",
-      "import": "Import pack",
-      "export": "Export pack",
-      "clear": "Clear pack"
-    },
     "metadata": {
       "title": "Title:",
       "version": "Version:",
@@ -159,11 +120,14 @@
     }
   },
   "viewer": {
-    "close": "Close preview",
+    "title": "Listen as on the Lunii",
+    "close": "Close",
+    "previous": "Previous image",
+    "next": "Next image",
+    "home": "Home",
+    "pause": "Pause",
     "options": {
-      "translucent": "Preview transparency",
-      "overlay": "Casing overlay simulation",
-      "autoplay": "Autoplay"
+      "autoplay": "Go on by itself"
     }
   },
   "toasts": {
@@ -173,71 +137,54 @@
       "restored": "Connection to transfer monitoring restored."
     },
     "library": {
-      "loading": "Loading library...",
-      "fetching": "Fetching library's story packs...",
-      "fetched": "Fetched {{count}} pack from library.",
-      "fetched_plural": "Fetched {{count}} packs from library.",
-      "loadingFailed": "Failed to load library.",
-      "fetchingFailed": "Failed to fetch packs from library.",
-      "adding": "Adding pack to local library...",
-      "added": "Pack added to library.",
-      "addingFailed": "Failed to add pack to library.",
-      "trackingLost": "Transfer monitoring was interrupted. The extraction is still running: its state will be checked when the connection is restored.",
-      "refreshingFailed": "Failed to refresh library.",
-      "uploading": "Uploading pack to library...",
-      "uploaded": "Pack uploaded to library.",
-      "uploadingFailed": "Failed to upload pack to library.",
-      "converting": "Converting pack in library...",
-      "converted": "Pack converted in library.",
-      "convertingFailed": "Failed to convert pack in library.",
-      "removing": "Removing pack from library...",
-      "removed": "Pack removed from library.",
-      "removingFailed": "Failed to remove pack from library.",
-      "packFileWrongType": "Story pack file must be in ZIP archive format or binary pack format (.pack extension).",
-      "uploadedDamaged": "This file is damaged, probably a download that was interrupted. What could be read was added to the library: click \"Edit\" next to the story to see what is missing."
+      "loading": "Loading your stories…",
+      "loadingFailed": "Your stories could not be loaded.",
+      "fetchingFailed": "Your stories could not be read.",
+      "adding": "Copying to the computer…",
+      "added": "The story is on the computer.",
+      "addingFailed": "The story could not be copied to the computer.",
+      "trackingLost": "The copy can no longer be followed, but it goes on.",
+      "refreshingFailed": "The list of your stories could not be updated.",
+      "uploading": "Adding the story…",
+      "uploaded": "The story was added.",
+      "uploadingFailed": "The story could not be added.",
+      "converting": "Preparing the story. This may take a few minutes…",
+      "converted": "The story is ready.",
+      "convertingFailed": "The story could not be prepared.",
+      "removing": "Deleting…",
+      "removed": "Deleted.",
+      "removingFailed": "It could not be deleted.",
+      "packFileWrongType": "\"{{name}}\" is not a story file: it takes a .zip or a .pack.",
+      "uploadedDamaged": "This file is damaged, most likely an interrupted download. What could be read was added: open the story to see what is missing."
     },
     "device": {
       "monitoring": {
-        "plugged": "Story Teller plugged.",
-        "unplugged": "Story Teller unplugged.",
-        "failure": "Story Teller failure."
+        "plugged": "Lunii connected.",
+        "unplugged": "Lunii disconnected.",
+        "failure": "The Lunii does not answer."
       },
-      "busy": "Device is busy. Wait for any other device-related operation to finish.",
-      "checking": "Checking device...",
-      "plugged": "Device is plugged.",
-      "checkingFailed": "Failed to check device.",
-      "fetching": "Fetching device's story packs...",
-      "fetched": "Fetched {{count}} pack from device.",
-      "fetched_plural": "Fetched {{count}} packs from device.",
-      "fetchingFailed": "Failed to fetch packs from device.",
-      "refreshingFailed": "Failed to refresh device.",
-      "converting": "Converting story pack for the device. This may take a while...",
-      "converted": "Pack converted.",
-      "convertingFailed": "Failed to convert pack for the device.",
-      "noConvertingFailed": "Failed to get pack for the device.",
-      "adding": "Adding pack to device...",
-      "added": "Pack added to device.",
-      "addingFailed": "Failed to add pack to device.",
+      "busy": "The Lunii is busy. Wait for the current operation to finish.",
+      "checking": "Looking for the Lunii…",
+      "checkingFailed": "The Lunii could not be read.",
+      "fetching": "Reading the stories of the Lunii…",
+      "fetchingFailed": "The stories of the Lunii could not be read.",
+      "refreshingFailed": "The content of the Lunii could not be updated.",
+      "adding": "Sending to the Lunii. Do not unplug it…",
+      "added": "The story is on the Lunii.",
+      "addingFailed": "The story could not be sent to the Lunii.",
       "trackingLost": "Transfer monitoring was interrupted. The transfer is still running on the device: do not unplug it. Its state will be checked when the connection is restored.",
-      "removing": "Removing pack from device...",
-      "removed": "Pack removed from device.",
-      "removingFailed": "Failed to remove pack from device.",
-      "reordering": "Reordering packs on device...",
-      "reordered": "Packs reordered on device.",
-      "reorderingFailed": "Failed to reorder packs on device.",
-      "notCompatible": "The story pack is not compatible with the plugged device."
+      "removing": "Removing from the Lunii…",
+      "removed": "The story is no longer on the Lunii.",
+      "removingFailed": "The story could not be removed from the Lunii.",
+      "reordering": "Changing the order…",
+      "reordered": "The order was changed on the Lunii.",
+      "reorderingFailed": "The order could not be changed on the Lunii.",
+      "notCompatible": "This story is not compatible with this Lunii."
     },
     "editor": {
-      "saving": "Saving story pack to library...",
-      "saved": "Saved story pack to library.",
-      "savingFailed": "Failed to save story pack to library.",
-      "exporting": "Exporting story pack...",
-      "exported": "Exported story pack.",
-      "exportingFailed": "Failed to export story pack.",
-      "loadingWrongType": "Story pack file must be in ZIP archive format.",
-      "loading": "Loading story pack...",
-      "loaded": "Loaded story pack.",
-      "loadingFailed": "Failed to load story pack.",
+      "savingFailed": "The story could not be saved.",
+      "exportingFailed": "The story could not be exported.",
+      "loadingFailed": "The story could not be opened.",
       "thumbWrongType": "Thumbnail must be in PNG format.",
       "imageAssetWrongType": "Supported image asset formats are: BMP, JPEG, PNG.",
       "imageAssetResized": "Image adapted to the screen of the Lunii (320x240 pixels).",
@@ -249,31 +196,26 @@
       "verifyDiagramErrors_plural": "The diagram contains {{count}} nodes with errors.",
       "verifyDiagramOK": "The diagram is valid.",
       "verifyDiagramNightModeNoActionNodes": "Night mode is enabled but the diagram does not contain any action node.",
-      "noEntryPoint": "Your story has no beginning. Drag a \"Cover Node\" from the left column, link it to what follows, then save.",
-      "loadedDamaged": "Parts of this story are missing. The \"To repair\" panel leads you to each of them.",
-      "allRepaired": "Everything is repaired. Save your story.",
-      "loadingProgress": "Loading story: {{done}} sounds and images out of {{total}}..."
+      "noEntryPoint": "Your story has no start. In the diagram, drag a \"Cover node\" from the left column and link it to what follows.",
+      "allRepaired": "Everything is repaired."
     },
     "viewer": {
-      "missingPrev": "Cannot find previous option.",
-      "missingNext": "Cannot find next option.",
-      "missingOk": "Cannot find node for OK transition.",
-      "missingHome": "Cannot find node for HOME transition.",
-      "invalidOk": "OK transition must not lead to the same stage node.",
-      "invalidHome": "HOME transition must not lead to the same stage node."
+      "end": "The story is over.",
+      "missingPrev": "There is no previous image.",
+      "missingNext": "There is no next image.",
+      "missingOk": "What follows is missing: nothing is linked here.",
+      "missingHome": "The home button leads nowhere here.",
+      "invalidOk": "The OK button leads back to the same place.",
+      "invalidHome": "The home button leads back to the same place."
     },
     "evergreen": {
-      "loading": "Loading current version...",
-      "fetching": "Fetching latest release...",
       "fetched": {
-        "upToDate": "The application is up to date (version {{version}}).",
         "newRelease": {
           "label": "A new release is available: ",
           "link": "View version {{version}} on GitHub"
         }
       },
-      "loadingFailed": "Failed to load current version.",
-      "fetchingFailed": "Cannot check for a new version (no internet connection?). Lunii Stoudio works normally."
+      "loadingFailed": "Failed to load current version."
     },
     "reportIssue": "Report this issue"
   },
@@ -281,21 +223,14 @@
     "shared": {
       "yes": "Yes",
       "no": "No",
-      "ok": "OK"
+      "ok": "OK",
+      "cancel": "Cancel"
     },
     "announce": {
-      "optout": "Do not show these announces anymore"
+      "optout": "Do not show these announces anymore",
+      "title": "What's new?"
     },
     "editor": {
-      "save": {
-        "title": "Pack already exists in library",
-        "content": "Overwrite the existing pack in library?"
-      },
-      "filenameSuggestion": {
-        "title": "Is this a new story?",
-        "content": "\"Yes\": it will be added to the library next to the original, with a file name taken from its title and a new identifier (UUID).",
-        "line2": "\"No\": this is the same story, corrected. It keeps its file name and its identifier."
-      },
       "help": {
         "cover": {
           "title": "<span class=\"glyphicon glyphicon-book\"></span> Cover Node",
@@ -322,20 +257,12 @@
           "content": "<p><strong>The diagram represents a story pack</strong>, starting from an entry point and defining how the user can navigate between nodes. Here are a few notable things: <ul><li>The entry point of the story pack / diagram may be either a Cover Node or a Stage Node</li><li>When using Expert Nodes, you can chain Stage Nodes and Action Nodes however you like, but keep in mind the \"golden rule\": a Stage Node can only transition to an Action Node, and an Action Node contains a list of Stage Nodes only.</li><li>You can mix and match expert nodes with simplified nodes if you see fit. The editor got your back and won't let you make invalid links that do not follow the \"golden rule\".</li></ul></p><p><strong>Image assets</strong> must follow a few requirements: <ul><li>Supported formats are BMP (24-bits), PNG** (without alpha layer) and JPEG** (formats marked with asterisks are automatically converted when transferring to the device)</li><li><strong>An image of any size will do</strong>: it is fitted to the screen of the Lunii (320x240) without distortion, with black bands where needed</li><li>Images may use colors, even though some colors may not render accurately due to the screen being behind the plastic cover. Bear in mind that the color of the cover may change, as seen with the recently released Christmas edition.</li></ul></p><p><strong>Audio assets</strong> must follow a few requirements: <ul><li>Supported formats are WAVE (signed 16-bits, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (formats marked with asterisks are automatically converted when transferring to the device)</li><li>For better playback, audio files should include short blanks (around 400 ms for short sounds, a few seconds for long stories) at the beginning and end of file.</li><li>Audio levels should be pretty high. Aim for peak level around -3dB or higher, and mean RMS around -20dB.</li></ul></p>"
         }
       },
-      "discard": "The story open in the editor is not saved: your changes will be lost. Open the other story anyway?"
+      "discard": "The last changes to the open story could not be saved: they will be lost. Open the other story anyway?"
     },
     "library": {
-      "removeFromDevice": {
-        "title": "Confirm removal",
-        "content": "Remove pack from device?"
-      },
-      "removeFromLibrary": {
-        "title": "Confirm removal",
-        "content": "Remove pack from library?"
-      },
       "askAllowEnriched": {
-        "title": "Enable enriched binary format?",
-        "content": "<p>The so-called enriched binary format <strong>leverages empty spaces within binary packs to store metadata</strong> (pack's title and description, as well each node's type, name and position).</p><p>This avoids loss of information (except for the pack thumbnail) and the pack can be converted back to archive format, then opened in the editor with all information intact (although potentially truncated).</p><p>However, this is a deviation from the original / official pack format understood by the device, and the packs may not be read correctly at some point.</p><p><em>You will be able to change this behaviour in the Settings panel.</em></p><p>Do you want to enable the enriched binary format (select No if you prefer to stick to the original / official format for maximum compatibility)?</p>"
+        "title": "Also write titles on the Lunii?",
+        "content": "<p>Your Lunii is an older model, which only keeps sounds and images. Lunii Stoudio can add the title of the story and the names of its parts: you will get them back if you ever copy the story from the Lunii to the computer.</p><p>The manufacturer did not plan for this. When in doubt, choose \"No\". You can change your mind in the settings.</p>"
       },
       "askCleanLeftovers": {
         "title": "A previous transfer was interrupted",
@@ -345,18 +272,18 @@
       },
       "askConfirmConversion": {
         "title": "Which version to send?",
-        "content": "The library holds two versions of this story, and nothing tells whether they are the same. If you changed it in the editor, choose the first one.",
-        "contentMismatch": "The library holds two different versions of this story: the second one was not made from the first. If you changed it in the editor, choose the first one.",
+        "content": "The computer holds two versions of this story, and nothing tells whether they are the same. If you edited it, choose the first one.",
+        "contentMismatch": "The computer holds two different versions of this story: the second one was not prepared from the first. If you edited it, choose the first one.",
         "convert": "Send the first",
         "transfer": "Send the second",
         "cancel": "Cancel",
-        "convertDetails": "modified {{date}} ({{path}}). It will be converted for the device first, and the converted copy will stay in the library.",
+        "convertDetails": "modified on {{date}} ({{path}}). It will be prepared for the Lunii first.",
         "transferDetails": "modified {{date}} ({{path}}). It is ready for the device."
       }
     },
     "quit": {
       "title": "Quit without saving?",
-      "content": "The story open in the editor is not saved. If you quit now, your changes will be lost.",
+      "content": "Your last changes could not be saved. If you quit now, they will be lost.",
       "quit": "Quit without saving",
       "cancel": "Back to my story",
       "done": "Lunii Stoudio is stopped.",
@@ -364,15 +291,18 @@
     },
     "settings": {
       "title": "Settings",
-      "announceOptOut": "Opt out of announces: ",
-      "allowEnriched": "Allow enriched binary format (includes metadata): "
+      "allowEnriched": "Also write titles on older Luniis",
+      "language": "Language",
+      "announces": "Show what's new",
+      "folder": "Your stories are kept in",
+      "version": "Version {{version}}"
     }
   },
   "errors": {
     "NO_DEVICE": "No Lunii is plugged in. Connect it with its cable, switch it on, and wait until its content shows up here.",
     "DEVICE_DISCONNECTED": "The Lunii was unplugged during the operation. Plug it back in and try again: Lunii Stoudio will offer to clean up what is left of the interrupted transfer.",
     "DEVICE_READ_ONLY": "The computer refuses to write to the Lunii. Eject it, unplug it, plug it back in and try again. If that is not enough, its memory card needs repairing (on Linux: the \"Disks\" tool, \"Repair filesystem\").",
-    "NOT_ENOUGH_SPACE": "There is not enough room left on the Lunii. Remove one or more story packs from it (after copying them to the library if you want to keep them), then try again.",
+    "NOT_ENOUGH_SPACE": "There is not enough room left on the Lunii. Remove one or more stories from it (after copying them to the computer if you want to keep them), then try again.",
     "UNSUPPORTED_DEVICE": "Lunii Stoudio cannot read this version of the Lunii. Nothing was changed on the device.",
     "PACK_NOT_FOUND": "This story pack is no longer on the Lunii. Unplug the Lunii and plug it back in to refresh the list.",
     "PACK_INDEX_UNREADABLE": "The list of story packs on the Lunii cannot be read. To be safe, Lunii Stoudio changed nothing. Unplug the Lunii and plug it back in; if the error comes back, the official Luniistore application can repair it.",
@@ -381,16 +311,180 @@
     "FOLDER_IN_USE": "Another story pack on the Lunii already uses the location this one needs. To install this one, remove the other from the Lunii first.",
     "TRANSFER_IN_PROGRESS": "This story pack is already being transferred. Wait until it is done without unplugging the Lunii.",
     "PACK_ALREADY_ON_DEVICE": "This story pack is already on the Lunii. To replace it, remove it from the Lunii first, then try again.",
-    "PACK_FILE_MISSING": "The file of this story pack is no longer in the library. It may have been moved or deleted. Reload the page to refresh the list.",
-    "PACK_ALREADY_IN_LIBRARY": "This story pack is already in the library: there is nothing to copy.",
-    "PACK_UNREADABLE": "This file is not a story that Lunii Stoudio can read, or it is damaged. Download or export it again, then add it to the library.",
-    "STORY_INCOMPLETE": "This story is incomplete: in \"{{detail}}\", a sound, an image or a link to what follows is missing. Click \"Edit\" next to the story: the \"To repair\" panel will show what. Save, then try again.",
-    "IMAGE_UNREADABLE": "The image of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that image with a JPEG or PNG one, save, then try again.",
-    "AUDIO_UNREADABLE": "The sound of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that sound with an MP3, OGG or WAV file, save, then try again.",
+    "PACK_FILE_MISSING": "The file of this story is no longer on the computer. It may have been moved or deleted. Restart Lunii Stoudio to refresh the list.",
+    "PACK_ALREADY_IN_LIBRARY": "This story is already on the computer: there is nothing to copy.",
+    "PACK_UNREADABLE": "This file is not a story that Lunii Stoudio can read, or it is damaged. Download it again, then add it.",
+    "STORY_INCOMPLETE": "This story is incomplete: in \"{{detail}}\", a sound, an image or a link to what follows is missing. Open it: what is missing is in red. Complete it, then send it again.",
+    "IMAGE_UNREADABLE": "The image of \"{{detail}}\" cannot be read. Open the story, replace that image with a JPEG or PNG one, then try again.",
+    "AUDIO_UNREADABLE": "The sound of \"{{detail}}\" cannot be read. Open the story, replace that sound with an MP3, OGG or WAV file, then try again.",
     "COMPUTER_DISK_FULL": "The disk of the computer is full. Free some space, then try again.",
     "PERMISSION_DENIED": "The computer denied access to \"{{detail}}\". Check that this file or folder belongs to you and is not open in another program.",
     "BUSY": "A transfer is in progress. Wait until it is done to quit Lunii Stoudio, without unplugging the Lunii.",
     "SERVER_UNREACHABLE": "Lunii Stoudio no longer responds: it was probably closed. Start it again, then reload this page.",
     "UNKNOWN": "Try again. If the error comes back, restart Lunii Stoudio. If it persists, report it: the technical details will be attached."
+  },
+  "busy": {
+    "opening": "Opening the story…",
+    "exporting": "Preparing the file…",
+    "progress": "{{done}} sounds and images out of {{total}}"
+  },
+  "home": {
+    "title": "My stories",
+    "search": "Search for a story",
+    "addFile": "Add a file",
+    "createStory": "Create a story",
+    "dropFile": "Add or drop a file",
+    "empty": "No stories yet. Drop a story file here, or create your own.",
+    "notFound": "No story has this name.",
+    "untitled": "Untitled story",
+    "copyOf": "{{title}} (copy)",
+    "stories": "{{count}} story",
+    "stories_plural": "{{count}} stories",
+    "missing": "{{count}} item missing",
+    "missing_plural": "{{count}} items missing",
+    "missingHint": "Add what is missing before sending it.",
+    "onDevice": "On the Lunii",
+    "complete": "Complete the story",
+    "edit": "Edit the story",
+    "listen": "Listen",
+    "send": "Send to the Lunii",
+    "export": "Export",
+    "remove": "Delete",
+    "more": "More options",
+    "duplicate": "Make a copy",
+    "files": "{{count}} file",
+    "files_plural": "{{count}} files",
+    "converted": "prepared for the Lunii",
+    "convertTo": {
+      "archive": "Convert to an editable version",
+      "fs": "Prepare for a recent Lunii",
+      "raw": "Prepare for an older Lunii"
+    },
+    "removeTitle": "Delete \"{{title}}\" from the computer?",
+    "removeKept": "It will stay on the Lunii. On the computer, it will be deleted for good.",
+    "removeLost": "It is not on a connected Lunii: it will be deleted for good.",
+    "removeFileTitle": "Delete this file for good?",
+    "create": {
+      "title": "Create a story",
+      "name": "Its title",
+      "hint": "You will then add the cover, the images and the sounds.",
+      "sample": "Look at an example instead",
+      "create": "Create"
+    },
+    "device": {
+      "title": "My Lunii",
+      "unplugged": "Connect your Lunii to the computer and turn it on: its stories will show up here.",
+      "free": "{{free}} GB free out of {{size}}",
+      "error": "The Lunii reports an error. Unplug it, plug it back in, then try again.",
+      "dropHere": "Drag a story here to send it",
+      "copyAll": "Copy everything to the computer",
+      "details": "About this Lunii",
+      "onComputer": "It is also on the computer, in \"My stories\".",
+      "copy": "Copy to the computer",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Remove from the Lunii",
+      "removeTitle": "Remove \"{{title}}\" from the Lunii?",
+      "removeKept": "It will stay on the computer: you can put it back.",
+      "removeLost": "It is not on the computer: you will not be able to put it back. To keep it, cancel and copy it first."
+    }
+  },
+  "send": {
+    "noDevice": "Connect your Lunii first, and turn it on.",
+    "replace": {
+      "title": "It is already on the Lunii",
+      "content": "\"{{title}}\" is already on the Lunii. Replace it with the version from the computer?",
+      "replace": "Replace"
+    },
+    "incomplete": {
+      "title": "This story is incomplete",
+      "content": "Something is missing in \"{{title}}\": on the Lunii, the child could reach an image without a sound or without anything after it. Open it: what is missing is in red.",
+      "send": "Send anyway"
+    }
+  },
+  "edit": {
+    "saving": {
+      "saved": "Everything is saved",
+      "pending": "Not saved yet",
+      "saving": "Saving…",
+      "failed": "Saving failed",
+      "noStart": "Not saved: the start is missing",
+      "retry": "Try again"
+    },
+    "undo": "Undo",
+    "showDiagram": "Show the diagram",
+    "hideDiagram": "Back to the images",
+    "try": "Try it",
+    "send": "Send",
+    "heading": "The images to choose from",
+    "headingHint": "The child turns the wheel and chooses an image. Drag the cards to change the order.",
+    "up": "Back to the previous choice",
+    "cover": "Cover",
+    "coverHint": "This is what the child sees and hears when choosing this story among those of the Lunii.",
+    "title": "Title",
+    "description": "Description",
+    "question": "The question",
+    "addQuestion": "Add the question",
+    "questionHint": "What the child hears in front of the images, such as \"Which adventure would you like to hear?\"",
+    "questionSound": "The question, said aloud",
+    "before": "Just before ({{number}})",
+    "noQuestion": "This story does not ask a question. To add one, open the diagram.",
+    "incomplete": "{{count}} item left to complete.",
+    "incomplete_plural": "{{count}} items left to complete.",
+    "showIncomplete": "Show me",
+    "storyNumber": "Story {{number}}",
+    "choices": "{{count}} image to choose from",
+    "choices_plural": "{{count}} images to choose from",
+    "noSound": "No sound",
+    "storyMissing": "Missing story",
+    "imageMissing": "Missing image",
+    "titleMissing": "Missing title",
+    "play": "Listen: {{name}}",
+    "stop": "Stop: {{name}}",
+    "name": "Name",
+    "changeImage": "Change the image",
+    "addImage": "Add an image",
+    "titleSound": "The title, said aloud",
+    "titleHint": "The child hears it when the image shows up.",
+    "storySound": "The story",
+    "storyPart": "The story, part {{number}}",
+    "storyHint": "Add a sound file, or record yourself.",
+    "changeSound": "Change",
+    "addSound": "Add the sound",
+    "record": "Record",
+    "recording": "Recording:",
+    "finishRecording": "Finish",
+    "readingSound": "Reading the sound…",
+    "soundUnreadable": "This sound cannot be read. Try an MP3, OGG or WAV file.",
+    "noMicrophone": "No microphone was found. Connect one, then try again.",
+    "microphoneRefused": "The microphone is not available. Allow it in the settings of the computer or of the browser, then try again.",
+    "openChoice": "Open ({{count}} image)",
+    "openChoice_plural": "Open ({{count}} images)",
+    "turnIntoChoice": "Offer other images to choose from instead",
+    "after": {
+      "title": "When it is over",
+      "choice": "Back to the choice",
+      "next": "Next story",
+      "start": "Back to the start",
+      "more": "See what follows",
+      "other": "It leads somewhere else: the diagram shows where.",
+      "nothing": "It leads nowhere."
+    },
+    "moveBefore": "Move earlier",
+    "moveAfter": "Move later",
+    "remove": "Remove this story",
+    "removeChoice": "Remove this image and what follows",
+    "add": "Add a story",
+    "single": "The story",
+    "nothingYet": "This story is still empty.",
+    "onlyDiagram": "This part has a shape of its own: it is edited in the diagram.",
+    "noStart": "This story has no start: add one in the diagram.",
+    "leave": {
+      "title": "Your last changes are not saved",
+      "failed": "Saving failed. If you leave this story now, these changes may be lost.",
+      "noStart": "A story without a start cannot be saved. Add a \"Cover node\" in the diagram.",
+      "leave": "Leave anyway",
+      "stay": "Stay"
+    }
   }
 }

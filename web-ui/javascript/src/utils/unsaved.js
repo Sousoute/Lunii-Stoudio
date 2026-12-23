@@ -57,9 +57,10 @@ export function describe(model) {
     ]);
 }
 
-export function markSaved(model) {
+/** `description` is what was saved, when the model may have changed while it was being written. */
+export function markSaved(model, description) {
     if (model) {
-        saved.set(model, describe(model));
+        saved.set(model, description || describe(model));
     }
 }
 

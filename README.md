@@ -22,7 +22,7 @@ A single file, with nothing to install, not even Java.
    `chmod +x Lunii-Stoudio-*.AppImage`).
 3. **Double-click** it. The application opens in its own window.
 
-To quit, close the window. If a story is not saved, the application asks first; if a transfer is under way,
+To quit, close the window. The last changes are saved; if a transfer is under way,
 it is completed before. (Version 1.0 was named STUdio and opened in the browser.)
 
 Your story packs stay in the `.studio` folder of your home folder, the same one previous versions use. The
@@ -33,26 +33,29 @@ If your system says that FUSE is missing, install the `fuse3` package, or run
 
 ## Editing or repairing a story
 
-The "Edit" button is on **every** story of the library, whatever its format, including those copied from the
-Lunii.
+![Your stories, and the Lunii that is connected](docs/images/accueil.png)
 
-A damaged story opens too. The **"To repair"** panel lists what is wrong: a story that a menu announces and
-that is not there, a missing sound or image, a choice that leads nowhere. Click a line to go to the place it
-is about; it goes away once repaired.
+Double-click a story, whatever its format, including those copied from the Lunii. You see the images the
+child chooses from, in order: click one to change its image, its spoken title or its story, with a file or
+by recording yourself. Drag it to move it.
 
-An incomplete story is not sent to the Lunii until it is repaired and saved: a missing sound made for a
-silent scene there, without a warning.
+![The images of a story, and what is behind one of them](docs/images/modifier.png)
 
-The application cannot bring back a sound that is no longer in the file: it is for you to add one, or to
-remove the choice that led to it.
+A damaged story opens too. What is missing is in red, and "Show me" takes you there. The application cannot
+bring back a sound that is no longer in the file: it is for you to add one, or to remove the image that led
+to it. It warns you if you send an incomplete story.
 
-When saved, a story in the archive format takes the place of the previous one, once confirmed. For the other
-two formats, the original is kept and the edited story is added next to it.
+Everything is saved by itself, and "Undo" goes back. A story in the archive format is edited in place: to
+keep the previous one, make a copy first ("More options", on the home screen). For the other two formats,
+the original is kept and the edited story is added next to it.
+
+"Show the diagram" shows everything the story is made of, for those that have a shape of their own.
 
 ## What this repository adds
 
 - **A library that shows up quickly**: 100 story packs in less than a second, down from about thirty
   (measured on the same machine, with 400 KB thumbnails).
+- **A new look**: covers, drag and drop, microphone, automatic saving.
 - **A window of its own on Linux**: no browser needed, and no Internet connection.
 - **Every story can be edited**, even damaged, see [above](#editing-or-repairing-a-story).
 - **An interrupted transfer can be recovered from**: Lunii Stoudio offers to clean up what is left and start

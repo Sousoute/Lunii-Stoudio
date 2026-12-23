@@ -79,3 +79,13 @@ function loadImage(dataUrl) {
         image.src = dataUrl;
     });
 }
+
+/** A square one, for the cover of a story on the computer: its middle, without bands. */
+export function squareImage(dataUrl, size = 300) {
+    return loadImage(dataUrl).then(image => {
+        const scale = size / Math.min(image.width, image.height);
+        const width = image.width * scale;
+        const height = image.height * scale;
+        return paint(image, size, size, { x: (size - width) / 2, y: (size - height) / 2, width, height }).toDataURL('image/png');
+    });
+}

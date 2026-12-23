@@ -1,61 +1,22 @@
 {
   "header": {
-    "welcome": "Bienvenue dans Lunii Stoudio",
     "buttons": {
-      "library": "Bibliothèque",
-      "editor": "Éditeur",
-      "settings": "Paramètres",
       "quit": "Quitter Lunii Stoudio"
     }
   },
   "library": {
     "device": {
-      "title": "APPAREIL",
       "uuid": "UUID :",
       "serial": "Numéro de série :",
-      "firmware": "Version firmware :",
-      "empty": "Aucun pack d'histoires dans l'appareil.",
-      "removePack": "Supprimer ce pack d'histoires de l'appareil",
-      "sdcardsize": "Taille Carte SD :",
-      "sdcardunit": "Go",
-      "packs": {
-        "length": "Nombre de packs :"
-      }
+      "firmware": "Version firmware :"
     },
-    "local": {
-      "title": "BIBLIOTHÈQUE LOCALE",
-      "path": "Chemin :",
-      "packs": {
-        "length": "Nombre de packs :"
-      },
-      "empty": {
-        "header": "Aucun pack d'histoires dans la bibliothèque.",
-        "link1": "Créez un nouveau pack d'histoires",
-        "link2": "ou ouvrez un pack d'exemple",
-        "suffix": " dans l'éditeur."
-      },
-      "convertPackToArchive": "Convertir ce pack d'histoires au format archive (éditable)",
-      "convertPackToRaw": "Convertir ce pack d'histoires au format brut (v1.x)",
-      "convertPackToFs": "Convertir ce pack d'histoires au format FS (v2.x)",
-      "editPack": "Modifier cette histoire",
-      "removePack": "Supprimer ce pack d'histoires de la bibliothèque",
-      "addPack": "Ajouter un pack d'histoires à la bibliothèque"
-    },
-    "official": "Officiel",
     "format": {
-      "archive": "Archive (éditable)",
-      "raw": "Brut (v1.x)",
-      "fs": "FS (v2.x)"
-    },
-    "nightMode": "Mode nuit disponible"
+      "archive": "modifiable",
+      "raw": "ancienne Lunii",
+      "fs": "Lunii récente"
+    }
   },
   "editor": {
-    "actions": {
-      "save": "Enregistrer le pack dans la bibliothèque",
-      "import": "Importer un pack",
-      "export": "Exporter le pack",
-      "clear": "Réinitialiser"
-    },
     "metadata": {
       "title": "Titre :",
       "version": "Version :",
@@ -159,11 +120,14 @@
     }
   },
   "viewer": {
-    "close": "Fermer l'aperçu",
+    "title": "Écouter comme sur la Lunii",
+    "close": "Fermer",
+    "previous": "Image précédente",
+    "next": "Image suivante",
+    "home": "Maison",
+    "pause": "Pause",
     "options": {
-      "translucent": "Transparence de l'aperçu",
-      "overlay": "Simulation de la translucidité du boîtier",
-      "autoplay": "Lecture automatique"
+      "autoplay": "Enchaîner tout seul"
     }
   },
   "toasts": {
@@ -173,71 +137,54 @@
       "restored": "Connexion au suivi rétablie."
     },
     "library": {
-      "loading": "Chargement de la bibliothèque...",
-      "fetching": "Récupération des packs d'histoires de la bibliothèque...",
-      "fetched": "{{count}} pack récupéré depuis la bibliothèque.",
-      "fetched_plural": "{{count}} packs récupérés depuis la bibliothèque.",
-      "loadingFailed": "Échec du chargement de la bibliothèque.",
-      "fetchingFailed": "Échec de la récupération des packs d'histoires de la bibliothèque.",
-      "adding": "Ajout du pack à la bibliothèque...",
-      "added": "Pack ajouté à la bibliothèque.",
-      "addingFailed": "Échec de l'ajout du pack à la bibliothèque.",
-      "trackingLost": "Suivi du transfert interrompu. L'extraction est toujours en cours : son état sera vérifié à la reconnexion.",
-      "refreshingFailed": "Échec du rafraîchissement de la bibliothèque.",
-      "uploading": "Téléversement du pack vers la bibliothèque...",
-      "uploaded": "Pack d'histoires téléversé.",
-      "uploadingFailed": "Échec du téléversement du pack d'histoires vers la bibliothèque.",
-      "converting": "Conversion du pack dans la bibliothèque...",
-      "converted": "Pack d'histoires converti.",
-      "convertingFailed": "Échec de la conversion du pack d'histoires dans la bibliothèque.",
-      "removing": "Retrait du pack de la bibliothèque...",
-      "removed": "Pack retiré de la bibliothèque.",
-      "removingFailed": "Échec du retrait du pack de la bibliothèque.",
-      "packFileWrongType": "Le fichier du pack d'histoires doit être au format archive ZIP ou au format binaire (extension .pack).",
-      "uploadedDamaged": "Ce fichier est abîmé, sans doute un téléchargement interrompu. Ce qui pouvait être lu a été ajouté à la bibliothèque : cliquez sur « Modifier » à côté de l'histoire pour voir ce qui manque."
+      "loading": "Chargement de vos histoires…",
+      "loadingFailed": "Vos histoires n'ont pas pu être chargées.",
+      "fetchingFailed": "Vos histoires n'ont pas pu être lues.",
+      "adding": "Copie sur l'ordinateur…",
+      "added": "L'histoire est sur l'ordinateur.",
+      "addingFailed": "L'histoire n'a pas pu être copiée sur l'ordinateur.",
+      "trackingLost": "Le suivi de la copie est interrompu, mais elle continue.",
+      "refreshingFailed": "La liste de vos histoires n'a pas pu être mise à jour.",
+      "uploading": "Ajout de l'histoire…",
+      "uploaded": "L'histoire a été ajoutée.",
+      "uploadingFailed": "L'histoire n'a pas pu être ajoutée.",
+      "converting": "Préparation de l'histoire. Cela peut prendre quelques minutes…",
+      "converted": "L'histoire est prête.",
+      "convertingFailed": "L'histoire n'a pas pu être préparée.",
+      "removing": "Suppression…",
+      "removed": "C'est supprimé.",
+      "removingFailed": "La suppression a échoué.",
+      "packFileWrongType": "« {{name}} » n'est pas un fichier d'histoire : il en faut un en .zip ou en .pack.",
+      "uploadedDamaged": "Ce fichier est abîmé, sans doute un téléchargement interrompu. Ce qui pouvait être lu a été ajouté : ouvrez l'histoire pour voir ce qui manque."
     },
     "device": {
       "monitoring": {
-        "plugged": "Fabrique à histoires branchée.",
-        "unplugged": "Fabrique à histoires débranchée.",
-        "failure": "Échec d'accès à la fabrique à histoires."
+        "plugged": "Lunii branchée.",
+        "unplugged": "Lunii débranchée.",
+        "failure": "La Lunii ne répond pas."
       },
-      "busy": "L'appareil n'est pas disponible. Attendez la fin de toute autre opération liée à l'appareil.",
-      "checking": "Vérification de l'appareil...",
-      "plugged": "L'appareil est branché.",
-      "checkingFailed": "Échec de la vérification de l'appareil.",
-      "fetching": "Récupération des packs d'histoires de l'appareil...",
-      "fetched": "{{count}} pack récupéré depuis l'appareil.",
-      "fetched_plural": "{{count}} packs récupérés depuis l'appareil.",
-      "fetchingFailed": "Échec de la récupération des packs d'histoires de l'appareil.",
-      "refreshingFailed": "Échec du rafraîchissement de l'appareil.",
-      "converting": "Conversion du pack pour l'appareil. Cela peut prendre quelques minutes...",
-      "converted": "Pack converti.",
-      "convertingFailed": "Échec de la conversion du pack.",
-      "noConvertingFailed": "Échec de la récupération du pack.",
-      "adding": "Ajout du pack à l'appareil...",
-      "added": "Pack ajouté à l'appareil.",
-      "addingFailed": "Échec de l'ajout du pack à l'appareil.",
+      "busy": "La Lunii est occupée. Attendez la fin de l'opération en cours.",
+      "checking": "Recherche de la Lunii…",
+      "checkingFailed": "La Lunii n'a pas pu être lue.",
+      "fetching": "Lecture des histoires de la Lunii…",
+      "fetchingFailed": "Les histoires de la Lunii n'ont pas pu être lues.",
+      "refreshingFailed": "Le contenu de la Lunii n'a pas pu être mis à jour.",
+      "adding": "Envoi sur la Lunii. Ne la débranchez pas…",
+      "added": "L'histoire est sur la Lunii.",
+      "addingFailed": "L'histoire n'a pas pu être envoyée sur la Lunii.",
       "trackingLost": "Suivi du transfert interrompu. Le transfert est toujours en cours sur l'appareil : ne débranchez pas. L'état sera vérifié à la reconnexion.",
-      "removing": "Retrait du pack de l'appareil...",
-      "removed": "Pack retiré de l'appareil.",
-      "removingFailed": "Échec du retrait du pack de l'appareil.",
-      "reordering": "Réorganisation des packs de l'appareil...",
-      "reordered": "Packs réorganisés sur l'appareil.",
-      "reorderingFailed": "Échec de la réorganisation des packs de l'appareil.",
-      "notCompatible": "Le pack d'histoires n'est pas compatible avec cet appareil."
+      "removing": "Retrait de la Lunii…",
+      "removed": "L'histoire n'est plus sur la Lunii.",
+      "removingFailed": "L'histoire n'a pas pu être retirée de la Lunii.",
+      "reordering": "Changement de l'ordre…",
+      "reordered": "L'ordre est changé sur la Lunii.",
+      "reorderingFailed": "L'ordre n'a pas pu être changé sur la Lunii.",
+      "notCompatible": "Cette histoire n'est pas compatible avec cette Lunii."
     },
     "editor": {
-      "saving": "Enregistrement du pack d'histoires dans la bibliothèque...",
-      "saved": "Pack d'histoires enregistré dans la bibliothèque.",
-      "savingFailed": "Échec de l'enregistrement du pack d'histoires dans la bibliothèque.",
-      "exporting": "Export du pack d'histoires...",
-      "exported": "Pack d'histoires exporté.",
-      "exportingFailed": "Échec de l'export du pack d'histoires.",
-      "loadingWrongType": "Le fichier du pack d'histoires doit être au format archive ZIP.",
-      "loading": "Chargement du pack d'histoires...",
-      "loaded": "Pack d'histoires chargé.",
-      "loadingFailed": "Échec du chargement du pack d'histoires.",
+      "savingFailed": "L'histoire n'a pas pu être enregistrée.",
+      "exportingFailed": "L'histoire n'a pas pu être exportée.",
+      "loadingFailed": "L'histoire n'a pas pu être ouverte.",
       "thumbWrongType": "La miniature doit être au format PNG.",
       "imageAssetWrongType": "Les formats d'image supportés sont : BMP, JPEG, PNG.",
       "imageAssetResized": "Image adaptée à l'écran de la Lunii (320x240 pixels).",
@@ -249,31 +196,26 @@
       "verifyDiagramErrors_plural": "Le diagramme contient {{count}} nœuds en erreur.",
       "verifyDiagramOK": "Le diagramme est valide.",
       "verifyDiagramNightModeNoActionNodes": "Le mode nuit est activé mais le diagramme ne contient aucun nœud d'action.",
-      "noEntryPoint": "Votre histoire n'a pas de début. Faites glisser un « Nœud départ » depuis la colonne de gauche, reliez-le à la suite, puis enregistrez.",
-      "loadedDamaged": "Il manque des éléments à cette histoire. Le panneau « À réparer » vous mène à chacun d'eux.",
-      "allRepaired": "Tout est réparé. Enregistrez votre histoire.",
-      "loadingProgress": "Chargement de l'histoire : {{done}} sons et images sur {{total}}..."
+      "noEntryPoint": "Votre histoire n'a pas de début. Dans le schéma, faites glisser un « Nœud départ » depuis la colonne de gauche et reliez-le à la suite.",
+      "allRepaired": "Tout est réparé."
     },
     "viewer": {
-      "missingPrev": "Impossible de trouver l'option précédente.",
-      "missingNext": "Impossible de trouver l'option suivante.",
-      "missingOk": "Impossible de trouver le nœud pour la transition OK.",
-      "missingHome": "Impossible de trouver le nœud pour la transition MAISON.",
-      "invalidOk": "La transition OK ne doit pas arriver sur le même nœud de scène.",
-      "invalidHome": "La transition MAISON ne doit pas arriver sur le même nœud de scène."
+      "end": "L'histoire est finie.",
+      "missingPrev": "Il n'y a pas d'image précédente.",
+      "missingNext": "Il n'y a pas d'image suivante.",
+      "missingOk": "Il manque la suite : rien n'est relié ici.",
+      "missingHome": "Le bouton maison ne mène nulle part ici.",
+      "invalidOk": "Le bouton OK ramène au même endroit.",
+      "invalidHome": "Le bouton maison ramène au même endroit."
     },
     "evergreen": {
-      "loading": "Chargement de la version actuelle...",
-      "fetching": "Récupération de la dernière version...",
       "fetched": {
-        "upToDate": "L'application est à jour (version {{version}}).",
         "newRelease": {
           "label": "Une nouvelle version est disponible : ",
           "link": "Voir la version {{version}} sur GitHub"
         }
       },
-      "loadingFailed": "Échec du chargement de la version actuelle.",
-      "fetchingFailed": "Impossible de vérifier s'il existe une nouvelle version (pas de connexion à Internet ?). Lunii Stoudio fonctionne normalement."
+      "loadingFailed": "Échec du chargement de la version actuelle."
     },
     "reportIssue": "Signaler cette anomalie"
   },
@@ -281,21 +223,14 @@
     "shared": {
       "yes": "Oui",
       "no": "Non",
-      "ok": "OK"
+      "ok": "OK",
+      "cancel": "Annuler"
     },
     "announce": {
-      "optout": "Ne plus afficher ces annonces à l'avenir"
+      "optout": "Ne plus afficher ces annonces à l'avenir",
+      "title": "Quoi de neuf ?"
     },
     "editor": {
-      "save": {
-        "title": "Le pack d'histoires existe déjà dans la bibliothèque",
-        "content": "Écraser le pack d'histoires dans la bibliothèque ?"
-      },
-      "filenameSuggestion": {
-        "title": "Est-ce une nouvelle histoire ?",
-        "content": "« Oui » : elle s'ajoutera à la bibliothèque à côté de l'originale, avec un nom de fichier tiré de son titre et un nouvel identifiant (UUID).",
-        "line2": "« Non » : c'est la même histoire, corrigée. Elle garde son nom de fichier et son identifiant."
-      },
       "help": {
         "cover": {
           "title": "<span class=\"glyphicon glyphicon-book\"></span> Nœud Départ",
@@ -322,20 +257,12 @@
           "content": "<p><strong>Le diagramme représente un pack d'histoires</strong>, commençant par le point d'entrée et définissant comment l'utilisateur navigue entre les nœuds. Quelques points notables : <ul><li>Le point d'entrée du pack d'hitoires / diagramme peut être soit un Nœud Départ, soit un Nœud de Scène</li><li>Lors de l'utilisation des Nœuds Experts, vous pouvez enchaîner Nœuds de Scène et Nœuds d'Action comme vous le souhaitez, mais gardez en tête la \"règle d'or\": un Nœud de Scène ne peut pointer que vers un Nœud d'Action, et un Nœud d'Action contient une liste de Nœuds de Scène uniquement.</li><li>Vous pouvez mélanger Nœuds Experts et Nœuds Simplifiés si vous le souhaitez. L'éditeur empêchera la création de liens ne suivant pas la \"règle d'or\".</li></ul></p><p><strong>Les ressources image</strong> doivent respecter les critères suivants : <ul><li>Les format supportés sont BMP (24-bits), PNG** (sans canal alpha) and JPEG** (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li><strong>Une image de n'importe quelle taille convient</strong> : elle est adaptée à l'écran de la Lunii (320x240) sans être déformée, avec des bandes noires si nécessaire</li><li>Les images peuvent être en couleurs, bien que certaines couleurs ne seront certainement pas affichées fidèlement par l'écran situé derrière le boîtier en plastique. Gardez à l'esprit que la couleur du boîtier peut changer, comme c'est le cas pour la récente édition de Noël.</li></ul></p><p><strong>Les ressources audio</strong>  doivent respecter les critères suivants : <ul><li>Les formats supportés sont WAVE (16-bits signés, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li>Pour une meilleure lecture, les fichiers audio doivent inclure un court \"blanc\" (environ 400 ms pour les sons courts, quelques secondes pour une longue histoire) en début et fin de fichier.</li><li>Le volume doit être assez élevé. Visez un niveau de pics autour de -3dB ou supérieur, et une moyenne RMS autour de -20dB.</li></ul></p>"
         }
       },
-      "discard": "L'histoire ouverte dans l'éditeur n'est pas enregistrée : vos changements seront perdus. Ouvrir l'autre histoire quand même ?"
+      "discard": "Les derniers changements de l'histoire ouverte n'ont pas pu être enregistrés : ils seront perdus. Ouvrir l'autre histoire quand même ?"
     },
     "library": {
-      "removeFromDevice": {
-        "title": "Confirmer la suppression",
-        "content": "Supprimer le pack d'histoires de l'appareil ?"
-      },
-      "removeFromLibrary": {
-        "title": "Confirmer la suppression",
-        "content": "Supprimer le pack d'histoires de la bibliothèque ?"
-      },
       "askAllowEnriched": {
-        "title": "Activer le format binaire enrichi ?",
-        "content": "<p>Le format binaire dit \"enrichi\" <strong>utilise les espaces vides des packs au format binaire pour enregistrer les métadonnées</strong> (titre et description du pack, ainsi que les type, nom et position de chaque nœud).</p><p>Cela permet d'éviter la perte de ces informations (à l'exception la miniature du pack), et le pack peut donc être à nouveau converti au format archive puis ouvert dans l'éditeur avec toutes ces informations intactes (bien que potentiellement tronquées).</p><p>Cependant, cela ne fait pas partie du format original / officiel compris par l'appareil, et les packs d'histoires pourraient ne pas être lus correctement à l'avenir.</p><p><em>Vous pourrez modifier ce comportement dans le panneau Paramètres.</em></p><p>Voulez-vous activer le format binaire enrichi (choisissez Non si vous préférez utiliser le format original / officiel pour une compatibilité maximale)?</p>"
+        "title": "Écrire aussi les titres sur la Lunii ?",
+        "content": "<p>Votre Lunii est un ancien modèle, qui ne garde que les sons et les images. Lunii Stoudio peut y ajouter le titre de l'histoire et le nom de ses parties : vous les retrouverez si vous recopiez un jour l'histoire de la Lunii vers l'ordinateur.</p><p>Ce n'est pas prévu par le fabricant. En cas de doute, choisissez « Non ». Vous pourrez changer d'avis dans les réglages.</p>"
       },
       "askCleanLeftovers": {
         "title": "Un transfert précédent a été interrompu",
@@ -345,34 +272,37 @@
       },
       "askConfirmConversion": {
         "title": "Quelle version envoyer ?",
-        "content": "La bibliothèque contient deux versions de cette histoire, et rien ne dit si elles sont identiques. Si vous l'avez modifiée dans l'éditeur, choisissez la première.",
-        "contentMismatch": "La bibliothèque contient deux versions différentes de cette histoire : la seconde n'a pas été préparée à partir de la première. Si vous l'avez modifiée dans l'éditeur, choisissez la première.",
+        "content": "L'ordinateur contient deux versions de cette histoire, et rien ne dit si elles sont identiques. Si vous l'avez modifiée, choisissez la première.",
+        "contentMismatch": "L'ordinateur contient deux versions différentes de cette histoire : la seconde n'a pas été préparée à partir de la première. Si vous l'avez modifiée, choisissez la première.",
         "convert": "Envoyer la première",
         "transfer": "Envoyer la seconde",
         "cancel": "Annuler",
-        "convertDetails": "modifiée le {{date}} ({{path}}). Elle sera d'abord convertie pour la Lunii, et la copie convertie restera dans la bibliothèque.",
+        "convertDetails": "modifiée le {{date}} ({{path}}). Elle sera d'abord préparée pour la Lunii.",
         "transferDetails": "modifiée le {{date}} ({{path}}). Elle est déjà prête pour la Lunii."
       }
     },
     "quit": {
       "title": "Quitter sans enregistrer ?",
-      "content": "L'histoire ouverte dans l'éditeur n'est pas enregistrée. Si vous quittez maintenant, vos changements seront perdus.",
+      "content": "Vos derniers changements n'ont pas pu être enregistrés. Si vous quittez maintenant, ils seront perdus.",
       "quit": "Quitter sans enregistrer",
       "cancel": "Revenir à mon histoire",
       "done": "Lunii Stoudio est arrêté.",
       "closeTab": "Vous pouvez fermer cette page. Pour revenir, lancez de nouveau Lunii Stoudio."
     },
     "settings": {
-      "title": "Paramètres",
-      "announceOptOut": "Désactiver les annonces : ",
-      "allowEnriched": "Utiliser le format binaire enrichi (contient les métadonnées): "
+      "title": "Réglages",
+      "allowEnriched": "Écrire aussi les titres sur les anciennes Lunii",
+      "language": "Langue",
+      "announces": "Afficher les nouveautés",
+      "folder": "Vos histoires sont rangées dans",
+      "version": "Version {{version}}"
     }
   },
   "errors": {
     "NO_DEVICE": "Aucune Lunii n'est branchée. Branchez-la avec son câble, allumez-la, puis attendez que son contenu s'affiche ici.",
     "DEVICE_DISCONNECTED": "La Lunii a été débranchée pendant l'opération. Rebranchez-la et recommencez : Lunii Stoudio vous proposera de nettoyer ce qui reste du transfert interrompu.",
     "DEVICE_READ_ONLY": "L'ordinateur refuse d'écrire sur la Lunii. Éjectez-la, débranchez-la, rebranchez-la, puis recommencez. Si cela ne suffit pas, sa carte mémoire a besoin d'une réparation (sous Linux : outil « Disques », « Réparer le système de fichiers »).",
-    "NOT_ENOUGH_SPACE": "Il n'y a plus assez de place sur la Lunii. Retirez-en une ou plusieurs histoires (après les avoir copiées dans la bibliothèque si vous voulez les garder), puis recommencez.",
+    "NOT_ENOUGH_SPACE": "Il n'y a plus assez de place sur la Lunii. Retirez-en une ou plusieurs histoires (après les avoir copiées sur l'ordinateur si vous voulez les garder), puis recommencez.",
     "UNSUPPORTED_DEVICE": "Lunii Stoudio ne sait pas lire cette version de Lunii. Rien n'a été modifié sur l'appareil.",
     "PACK_NOT_FOUND": "Cette histoire n'est plus sur la Lunii. Débranchez puis rebranchez la Lunii pour mettre la liste à jour.",
     "PACK_INDEX_UNREADABLE": "La liste des histoires de la Lunii est illisible. Par prudence, Lunii Stoudio n'a rien modifié. Débranchez et rebranchez la Lunii ; si l'erreur revient, l'application officielle Luniistore peut la remettre en état.",
@@ -381,16 +311,180 @@
     "FOLDER_IN_USE": "Une autre histoire de la Lunii occupe déjà l'emplacement prévu pour celle-ci. Pour installer celle-ci, retirez d'abord l'autre de la Lunii.",
     "TRANSFER_IN_PROGRESS": "Cette histoire est déjà en cours de transfert. Attendez la fin sans débrancher la Lunii.",
     "PACK_ALREADY_ON_DEVICE": "Cette histoire est déjà sur la Lunii. Pour la remplacer, retirez-la d'abord de la Lunii, puis recommencez.",
-    "PACK_FILE_MISSING": "Le fichier de cette histoire n'est plus dans la bibliothèque. Il a peut-être été déplacé ou supprimé. Rechargez la page pour mettre la liste à jour.",
-    "PACK_ALREADY_IN_LIBRARY": "Cette histoire est déjà dans la bibliothèque : il n'y a rien à copier.",
-    "PACK_UNREADABLE": "Ce fichier n'est pas une histoire que Lunii Stoudio sait lire, ou il est abîmé. Téléchargez-le ou exportez-le à nouveau, puis ajoutez-le à la bibliothèque.",
-    "STORY_INCOMPLETE": "Cette histoire est incomplète : dans « {{detail}} », il manque un son, une image ou un lien vers la suite. Cliquez sur « Modifier » à côté de l'histoire : le panneau « À réparer » vous montrera quoi. Enregistrez, puis recommencez.",
-    "IMAGE_UNREADABLE": "L'image de « {{detail}} » ne peut pas être lue. Ouvrez l'histoire dans l'éditeur, remplacez cette image par une image JPEG ou PNG, enregistrez, puis recommencez.",
-    "AUDIO_UNREADABLE": "Le son de « {{detail}} » ne peut pas être lu. Ouvrez l'histoire dans l'éditeur, remplacez ce son par un fichier MP3, OGG ou WAV, enregistrez, puis recommencez.",
+    "PACK_FILE_MISSING": "Le fichier de cette histoire n'est plus sur l'ordinateur. Il a peut-être été déplacé ou supprimé. Relancez Lunii Stoudio pour mettre la liste à jour.",
+    "PACK_ALREADY_IN_LIBRARY": "Cette histoire est déjà sur l'ordinateur : il n'y a rien à copier.",
+    "PACK_UNREADABLE": "Ce fichier n'est pas une histoire que Lunii Stoudio sait lire, ou il est abîmé. Téléchargez-le à nouveau, puis ajoutez-le.",
+    "STORY_INCOMPLETE": "Cette histoire est incomplète : dans « {{detail}} », il manque un son, une image ou un lien vers la suite. Ouvrez-la : ce qui manque est en rouge. Complétez-la, puis renvoyez-la.",
+    "IMAGE_UNREADABLE": "L'image de « {{detail}} » ne peut pas être lue. Ouvrez l'histoire, remplacez cette image par une image JPEG ou PNG, puis recommencez.",
+    "AUDIO_UNREADABLE": "Le son de « {{detail}} » ne peut pas être lu. Ouvrez l'histoire, remplacez ce son par un fichier MP3, OGG ou WAV, puis recommencez.",
     "COMPUTER_DISK_FULL": "Le disque de l'ordinateur est plein. Libérez de la place, puis recommencez.",
     "PERMISSION_DENIED": "L'ordinateur a refusé l'accès à « {{detail}} ». Vérifiez que ce fichier ou ce dossier vous appartient et qu'il n'est pas ouvert dans un autre logiciel.",
     "BUSY": "Un transfert est en cours. Attendez qu'il soit terminé pour quitter Lunii Stoudio, sans débrancher la Lunii.",
     "SERVER_UNREACHABLE": "Lunii Stoudio ne répond plus : il a sans doute été fermé. Relancez-le, puis rechargez cette page.",
     "UNKNOWN": "Recommencez l'opération. Si l'erreur revient, relancez Lunii Stoudio. Si elle persiste, signalez-la : les détails techniques seront joints."
+  },
+  "busy": {
+    "opening": "Ouverture de l'histoire…",
+    "exporting": "Préparation du fichier…",
+    "progress": "{{done}} sons et images sur {{total}}"
+  },
+  "home": {
+    "title": "Mes histoires",
+    "search": "Rechercher une histoire",
+    "addFile": "Ajouter un fichier",
+    "createStory": "Créer une histoire",
+    "dropFile": "Ajouter ou déposer un fichier",
+    "empty": "Aucune histoire pour l'instant. Déposez ici un fichier d'histoire, ou créez la vôtre.",
+    "notFound": "Aucune histoire ne porte ce nom.",
+    "untitled": "Histoire sans titre",
+    "copyOf": "{{title}} (copie)",
+    "stories": "{{count}} histoire",
+    "stories_plural": "{{count}} histoires",
+    "missing": "Il manque {{count}} élément",
+    "missing_plural": "Il manque {{count}} éléments",
+    "missingHint": "Ajoutez ce qui manque avant de l'envoyer.",
+    "onDevice": "Sur la Lunii",
+    "complete": "Compléter l'histoire",
+    "edit": "Modifier l'histoire",
+    "listen": "Écouter",
+    "send": "Envoyer sur la Lunii",
+    "export": "Exporter",
+    "remove": "Supprimer",
+    "more": "Plus d'options",
+    "duplicate": "Faire une copie",
+    "files": "{{count}} fichier",
+    "files_plural": "{{count}} fichiers",
+    "converted": "préparé pour la Lunii",
+    "convertTo": {
+      "archive": "Convertir en version modifiable",
+      "fs": "Préparer pour une Lunii récente",
+      "raw": "Préparer pour une ancienne Lunii"
+    },
+    "removeTitle": "Supprimer « {{title}} » de l'ordinateur ?",
+    "removeKept": "Elle restera sur la Lunii. Sur l'ordinateur, elle sera supprimée définitivement.",
+    "removeLost": "Elle n'est sur aucune Lunii branchée : elle sera supprimée définitivement.",
+    "removeFileTitle": "Supprimer ce fichier définitivement ?",
+    "create": {
+      "title": "Créer une histoire",
+      "name": "Son titre",
+      "hint": "Vous ajouterez ensuite la couverture, les images et les sons.",
+      "sample": "Regarder plutôt un exemple",
+      "create": "Créer"
+    },
+    "device": {
+      "title": "Ma Lunii",
+      "unplugged": "Branchez votre Lunii à l'ordinateur et allumez-la : ses histoires s'afficheront ici.",
+      "free": "{{free}} Go libres sur {{size}}",
+      "error": "La Lunii signale une erreur. Débranchez-la, rebranchez-la, puis recommencez.",
+      "dropHere": "Glissez une histoire ici pour l'envoyer",
+      "copyAll": "Tout copier sur l'ordinateur",
+      "details": "À propos de cette Lunii",
+      "onComputer": "Elle est aussi sur l'ordinateur, dans « Mes histoires ».",
+      "copy": "Copier sur l'ordinateur",
+      "up": "Monter",
+      "down": "Descendre",
+      "remove": "Retirer de la Lunii",
+      "removeTitle": "Retirer « {{title}} » de la Lunii ?",
+      "removeKept": "Elle restera sur l'ordinateur : vous pourrez la remettre.",
+      "removeLost": "Elle n'est pas sur l'ordinateur : vous ne pourrez pas la remettre. Pour la garder, annulez et copiez-la d'abord."
+    }
+  },
+  "send": {
+    "noDevice": "Branchez d'abord votre Lunii et allumez-la.",
+    "replace": {
+      "title": "Elle est déjà sur la Lunii",
+      "content": "« {{title}} » est déjà sur la Lunii. La remplacer par la version de l'ordinateur ?",
+      "replace": "Remplacer"
+    },
+    "incomplete": {
+      "title": "Cette histoire est incomplète",
+      "content": "Il manque quelque chose dans « {{title}} » : sur la Lunii, l'enfant pourrait tomber sur une image sans suite ou sans son. Ouvrez-la : ce qui manque est en rouge.",
+      "send": "Envoyer quand même"
+    }
+  },
+  "edit": {
+    "saving": {
+      "saved": "Tout est enregistré",
+      "pending": "Pas encore enregistré",
+      "saving": "Enregistrement…",
+      "failed": "L'enregistrement a échoué",
+      "noStart": "Pas enregistré : il manque le début",
+      "retry": "Réessayer"
+    },
+    "undo": "Annuler",
+    "showDiagram": "Voir le schéma",
+    "hideDiagram": "Revenir aux images",
+    "try": "Essayer",
+    "send": "Envoyer",
+    "heading": "Les images au choix",
+    "headingHint": "L'enfant tourne la molette et choisit une image. Glissez les cartes pour changer l'ordre.",
+    "up": "Revenir au choix précédent",
+    "cover": "Couverture",
+    "coverHint": "C'est ce que l'enfant voit et entend au moment de choisir cette histoire parmi celles de la Lunii.",
+    "title": "Titre",
+    "description": "Description",
+    "question": "La question",
+    "addQuestion": "Ajouter la question",
+    "questionHint": "Ce que l'enfant entend en arrivant devant les images, par exemple « Quelle aventure veux-tu écouter ? ».",
+    "questionSound": "La question, dite à voix haute",
+    "before": "Juste avant ({{number}})",
+    "noQuestion": "Cette histoire ne pose pas de question. Pour en ajouter une, ouvrez le schéma.",
+    "incomplete": "Il reste {{count}} élément à compléter.",
+    "incomplete_plural": "Il reste {{count}} éléments à compléter.",
+    "showIncomplete": "Me le montrer",
+    "storyNumber": "Histoire {{number}}",
+    "choices": "{{count}} image au choix",
+    "choices_plural": "{{count}} images au choix",
+    "noSound": "Aucun son",
+    "storyMissing": "Histoire manquante",
+    "imageMissing": "Image manquante",
+    "titleMissing": "Titre manquant",
+    "play": "Écouter : {{name}}",
+    "stop": "Arrêter : {{name}}",
+    "name": "Nom",
+    "changeImage": "Changer l'image",
+    "addImage": "Ajouter une image",
+    "titleSound": "Le titre, dit à voix haute",
+    "titleHint": "L'enfant l'entend en arrivant sur l'image.",
+    "storySound": "L'histoire",
+    "storyPart": "L'histoire, partie {{number}}",
+    "storyHint": "Ajoutez un fichier audio, ou enregistrez-vous.",
+    "changeSound": "Changer",
+    "addSound": "Ajouter le son",
+    "record": "S'enregistrer",
+    "recording": "Enregistrement :",
+    "finishRecording": "Terminer",
+    "readingSound": "Lecture du son…",
+    "soundUnreadable": "Ce son ne peut pas être lu. Essayez avec un fichier MP3, OGG ou WAV.",
+    "noMicrophone": "Aucun micro n'a été trouvé. Branchez-en un, puis recommencez.",
+    "microphoneRefused": "Le micro n'est pas accessible. Autorisez-le dans les réglages de l'ordinateur ou du navigateur, puis recommencez.",
+    "openChoice": "Ouvrir ({{count}} image)",
+    "openChoice_plural": "Ouvrir ({{count}} images)",
+    "turnIntoChoice": "Proposer plutôt d'autres images au choix",
+    "after": {
+      "title": "Quand elle est finie",
+      "choice": "Revenir au choix",
+      "next": "Histoire suivante",
+      "start": "Revenir au début",
+      "more": "Voir la suite",
+      "other": "Elle mène ailleurs : le schéma montre où.",
+      "nothing": "Elle ne mène nulle part."
+    },
+    "moveBefore": "Avancer",
+    "moveAfter": "Reculer",
+    "remove": "Retirer cette histoire",
+    "removeChoice": "Retirer cette image et sa suite",
+    "add": "Ajouter une histoire",
+    "single": "L'histoire",
+    "nothingYet": "Cette histoire est encore vide.",
+    "onlyDiagram": "Cette partie a une forme particulière : elle se modifie dans le schéma.",
+    "noStart": "Cette histoire n'a pas de début : ajoutez-en un dans le schéma.",
+    "leave": {
+      "title": "Vos derniers changements ne sont pas enregistrés",
+      "failed": "L'enregistrement a échoué. Si vous quittez cette histoire maintenant, ces changements risquent d'être perdus.",
+      "noStart": "Une histoire sans début ne peut pas être enregistrée. Ajoutez un « Nœud départ » dans le schéma.",
+      "leave": "Quitter quand même",
+      "stay": "Rester"
+    }
   }
 }

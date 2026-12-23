@@ -140,8 +140,27 @@ export function applyProvenanceVerdict(decision, verdict) {
         // A verdict is only ever sought when there is something to confirm.
         return decision;
     }
+    // The conversion was made from this very story, which has changed since: it was edited. Converting it
+    // again is what sending it means. A source that is older than its conversion is another matter.
+    if (verdict === 'MISMATCH' && decision.source.timestamp > decision.cached.timestamp) {
+        return { ...decision, action: 'convert', verdict: 'MISMATCH' };
+    }
     if (verdict === 'MATCH') {
         return { ...decision, action: 'transfer', verdict: 'MATCH' };
     }
     return { ...decision, verdict: verdict === 'MISMATCH' ? 'MISMATCH' : 'UNKNOWN' };
+}
+
+/**
+ * The one that stands for a story, among all its files: the one its author works on, and not what was
+ * prepared from it for a device. Files are the most recent first.
+ */
+export function mainPack(packs) {
+    const originals = packs.filter(pack => !isConversionOutput(pack));
+    return originals.find(pack => pack.format === 'archive') || originals[0] || packs[0];
+}
+
+/** Its title, or an empty one when nobody knows it: devices do not hold titles */
+export function titleOf(pack) {
+    return pack && pack.title && pack.title !== 'MISSING_PACK_TITLE' ? pack.title : '';
 }

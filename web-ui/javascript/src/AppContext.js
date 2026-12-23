@@ -10,5 +10,8 @@ import React from 'react';
 export const AppContext = React.createContext({
     // The event bus channel (see services/eventBusChannel). Never the raw vertx client: callers
     // must not have to reason about socket state, nor be able to trigger INVALID_STATE_ERR.
-    channel: null
+    channel: null,
+    // Puts a story of the library on the device, asking what has to be asked (see components/SendStory)
+    send: null,
+    openSettings: null
 });
