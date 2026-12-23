@@ -20,12 +20,55 @@ import studio.core.v1.model.enriched.EnrichedNodeType;
 import studio.core.v1.model.enriched.EnrichedPackMetadata;
 import studio.core.v1.model.metadata.StoryPackMetadata;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 
 public class ArchiveStoryPackReader {
+
+    private static final Logger LOGGER = Logger.getLogger(ArchiveStoryPackReader.class.getName());
+
+    /**
+     * Reads what the library displays about a pack, going straight to the two entries that hold it.
+     *
+     * <p>A zip ends with a table of contents, which only a file gives access to. A stream has to be
+     * walked from the start instead, and a pack being mostly audio, that means decompressing all of it
+     * to reach a title.
+     */
+    public StoryPackMetadata readMetadata(Path file) throws IOException {
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            StoryPackMetadata metadata = new StoryPackMetadata(Constants.PACK_FORMAT_ARCHIVE);
+            boolean hasStoryJsonEntry = false;
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (isStoryDescriptor(entry) || isThumbnail(entry)) {
+                    try (InputStream content = zip.getInputStream(entry)) {
+                        readMetadataEntry(entry, content, metadata);
+                    }
+                    hasStoryJsonEntry |= isStoryDescriptor(entry);
+                }
+            }
+            return hasStoryJsonEntry ? metadata : null;
+        } catch (ZipException e) {
+            // This reader is the stricter of the two: it refuses the whole archive over a file name that
+            // is not UTF-8, which older zip tools produce for any accented name.
+            LOGGER.log(Level.FINE, "No direct access to " + file + ", reading it sequentially", e);
+            try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+                return readMetadata(in);
+            }
+        }
+    }
 
     public StoryPackMetadata readMetadata(InputStream inputStream) throws IOException {
         // Zip archive contains a json file and separate assets
@@ -36,45 +79,57 @@ public class ArchiveStoryPackReader {
 
         boolean hasStoryJsonEntry = false;
 
-
         ZipArchiveEntry entry;
         while((entry = zis.getNextEntry()) != null) {
-            // Story descriptor file: story.json
-            if (!entry.isDirectory() && entry.getName().equalsIgnoreCase("story.json")) {
-                hasStoryJsonEntry = true;
-
-                JsonObject root = JsonParser.parseReader(new InputStreamReader(zis)).getAsJsonObject();
-
-                // Read metadata
-                metadata.setVersion(root.get("version").getAsShort());
-                Optional.ofNullable(root.get("title")).filter(JsonElement::isJsonPrimitive).ifPresent(title ->
-                        metadata.setTitle(title.getAsString())
-                );
-                Optional.ofNullable(root.get("description")).filter(JsonElement::isJsonPrimitive).ifPresent(desc ->
-                        metadata.setDescription(desc.getAsString())
-                );
-                // TODO Thumbnail?
-
-                // Night mode
-                metadata.setNightModeAvailable(Optional.ofNullable(root.get("nightModeAvailable")).map(JsonElement::getAsBoolean).orElse(false));
-
-                // Read first stage node
-                JsonObject mainStageNode = root.getAsJsonArray("stageNodes").get(0).getAsJsonObject();
-                metadata.setUuid(mainStageNode.get("uuid").getAsString());
-            }
-            // Pack thumbnail
-            else if (!entry.isDirectory() && entry.getName().equalsIgnoreCase("thumbnail.png")) {
-                metadata.setThumbnail(IOUtils.toByteArray(zis));
-            }
-            // Ignore asset files
-            else if (!entry.isDirectory() && entry.getName().startsWith("assets/")) {
-                // no-op
-            }
+            readMetadataEntry(entry, zis, metadata);
+            hasStoryJsonEntry |= isStoryDescriptor(entry);
         }
 
         zis.close();
 
         return hasStoryJsonEntry ? metadata : null;
+    }
+
+    private static boolean isStoryDescriptor(ZipEntry entry) {
+        return !entry.isDirectory() && entry.getName().equalsIgnoreCase("story.json");
+    }
+
+    private static boolean isThumbnail(ZipEntry entry) {
+        return !entry.isDirectory() && entry.getName().equalsIgnoreCase("thumbnail.png");
+    }
+
+    private void readMetadataEntry(ZipEntry entry, InputStream content, StoryPackMetadata metadata) throws IOException {
+        // Story descriptor file: story.json
+        if (isStoryDescriptor(entry)) {
+            JsonObject root = parseJson(content);
+
+            // Read metadata
+            metadata.setVersion(root.get("version").getAsShort());
+            Optional.ofNullable(root.get("title")).filter(JsonElement::isJsonPrimitive).ifPresent(title ->
+                    metadata.setTitle(title.getAsString())
+            );
+            Optional.ofNullable(root.get("description")).filter(JsonElement::isJsonPrimitive).ifPresent(desc ->
+                    metadata.setDescription(desc.getAsString())
+            );
+            // TODO Thumbnail?
+
+            // Night mode
+            metadata.setNightModeAvailable(Optional.ofNullable(root.get("nightModeAvailable")).map(JsonElement::getAsBoolean).orElse(false));
+
+            // Read first stage node
+            JsonObject mainStageNode = root.getAsJsonArray("stageNodes").get(0).getAsJsonObject();
+            metadata.setUuid(mainStageNode.get("uuid").getAsString());
+        }
+        // Pack thumbnail
+        else if (isThumbnail(entry)) {
+            metadata.setThumbnail(IOUtils.toByteArray(content));
+        }
+        // Ignore asset files
+    }
+
+    /** Always UTF-8, which is what JSON is, whatever the machine's own encoding. */
+    private static JsonObject parseJson(InputStream content) {
+        return JsonParser.parseReader(new InputStreamReader(content, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     public StoryPack read(InputStream inputStream) throws IOException {
@@ -103,7 +158,7 @@ public class ArchiveStoryPackReader {
         while((entry = zis.getNextEntry()) != null) {
             // Story descriptor file: story.json
             if (!entry.isDirectory() && entry.getName().equalsIgnoreCase("story.json")) {
-                JsonObject root = JsonParser.parseReader(new InputStreamReader(zis)).getAsJsonObject();
+                JsonObject root = parseJson(zis);
 
                 // Read metadata
                 version = root.get("version").getAsShort();

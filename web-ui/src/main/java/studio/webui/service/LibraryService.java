@@ -40,6 +40,8 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -142,31 +144,33 @@ public class LibraryService {
         } else {
             // First, refresh unofficial database with metadata from archive packs
             try (Stream<Path> paths = Files.walk(Paths.get(libraryPath()), 1)) {
-                paths
+                Collection<LibraryPack> latestPacks = paths
                         .filter(Files::isRegularFile)
                         .filter(path -> path.toString().endsWith(".zip"))
                         .map(this::readPackFileCached)
                         .filter(Optional::isPresent)
                         .map(Optional::get)
-                        // Group packs by UUID
-                        .collect(Collectors.groupingBy(p -> p.getMetadata().getUuid()))
-                        .entrySet()
-                        .forEach(entry -> {
-                            List<LibraryPack> packs = entry.getValue();
-                            packs.sort((a, b) -> Long.compare(b.getTimestamp(), a.getTimestamp()));
-                            LOGGER.debug("Refreshing metadata for pack `" + entry.getKey() + "` from file `" + packs.get(0).getPath() + "`");
-                            this.readPackFile(packs.get(0).getPath()).ifPresent(
-                                    meta -> databaseMetadataService.refreshUnofficialMetadata(
-                                            new DatabasePackMetadata(
-                                                    meta.getMetadata().getUuid(),
-                                                    meta.getMetadata().getTitle(),
-                                                    meta.getMetadata().getDescription(),
-                                                    Optional.ofNullable(meta.getMetadata().getThumbnail()).map(thumb -> "data:image/png;base64," + Base64.getEncoder().encodeToString(thumb)).orElse(null),
-                                                    false
-                                            )
-                                    )
-                            );
-                        });
+                        // Keep the most recent file for each UUID
+                        .collect(Collectors.toMap(
+                                p -> p.getMetadata().getUuid(),
+                                p -> p,
+                                (a, b) -> b.getTimestamp() > a.getTimestamp() ? b : a,
+                                LinkedHashMap::new
+                        ))
+                        .values();
+                // All at once: the database is a single file, and a large one
+                databaseMetadataService.refreshUnofficialMetadata(
+                        latestPacks.stream()
+                                .map(LibraryPack::getMetadata)
+                                .map(meta -> new DatabasePackMetadata(
+                                        meta.getUuid(),
+                                        meta.getTitle(),
+                                        meta.getDescription(),
+                                        Optional.ofNullable(meta.getThumbnail()).map(thumb -> "data:image/png;base64," + Base64.getEncoder().encodeToString(thumb)).orElse(null),
+                                        false
+                                ))
+                                .collect(Collectors.toList())
+                );
             } catch (IOException e) {
                 LOGGER.error("Failed to read packs from local library", e);
                 throw new RuntimeException(e);
@@ -730,10 +734,10 @@ public class LibraryService {
         LOGGER.debug("Reading pack file: " + path.toString());
         // Handle all file formats
         if (path.toString().endsWith(".zip")) {
-            try (FileInputStream fis = new FileInputStream(path.toFile())) {
+            try {
                 LOGGER.debug("Reading archive pack metadata.");
                 ArchiveStoryPackReader packReader = new ArchiveStoryPackReader();
-                StoryPackMetadata meta = packReader.readMetadata(fis);
+                StoryPackMetadata meta = packReader.readMetadata(path);
                 if (meta != null) {
                     return Optional.of(new LibraryPack(path, Files.getLastModifiedTime(path).toMillis() , meta));
                 }
