@@ -118,13 +118,29 @@ public class ArchiveStoryPackReader {
 
             // Read first stage node
             JsonObject mainStageNode = root.getAsJsonArray("stageNodes").get(0).getAsJsonObject();
-            metadata.setUuid(mainStageNode.get("uuid").getAsString());
+            metadata.setUuid(validUuid(mainStageNode.get("uuid").getAsString()));
         }
         // Pack thumbnail
         else if (isThumbnail(entry)) {
             metadata.setThumbnail(IOUtils.toByteArray(content));
         }
         // Ignore asset files
+    }
+
+    /**
+     * The identifier itself when it is a UUID, otherwise a UUID derived from it.
+     *
+     * <p>Devices know packs by their UUID and nothing else, but some packs carry identifiers such as
+     * "FAC5562D". Deriving always gives the same result, so such a pack is recognised wherever it is
+     * met: in the library, once converted, and on the device.
+     */
+    private static String validUuid(String identifier) {
+        try {
+            UUID.fromString(identifier);
+            return identifier;
+        } catch (IllegalArgumentException e) {
+            return UUID.nameUUIDFromBytes(identifier.getBytes(StandardCharsets.UTF_8)).toString();
+        }
     }
 
     /** Always UTF-8, which is what JSON is, whatever the machine's own encoding. */
@@ -189,7 +205,7 @@ public class ArchiveStoryPackReader {
                 Iterator<JsonElement> stagesIter = root.getAsJsonArray("stageNodes").iterator();
                 while (stagesIter.hasNext()) {
                     JsonObject node = stagesIter.next().getAsJsonObject();
-                    String uuid = node.get("uuid").getAsString();
+                    String uuid = validUuid(node.get("uuid").getAsString());
                     Transition okTransition = null;
                     if (node.get("okTransition") != null && node.get("okTransition").isJsonObject()) {
                         ActionNode actionNode = actionNodes.get(node.getAsJsonObject("okTransition").get("actionNode").getAsString());
@@ -249,7 +265,7 @@ public class ArchiveStoryPackReader {
                     List<StageNode> options = new ArrayList<>();
                     Iterator<JsonElement> optionsIter = node.getAsJsonArray("options").iterator();
                     while (optionsIter.hasNext()) {
-                        String stageUuid = optionsIter.next().getAsString();
+                        String stageUuid = validUuid(optionsIter.next().getAsString());
                         options.add(stageNodes.get(stageUuid));
                     }
                     actionNode.setOptions(options);
@@ -266,7 +282,7 @@ public class ArchiveStoryPackReader {
         for (Map.Entry<String, byte[]> assetEntry : assets.entrySet()) {
             String assetName = assetEntry.getKey();
             int dotIndex = assetName.lastIndexOf(".");
-            String extension = assetName.substring(dotIndex).toLowerCase();
+            String extension = dotIndex < 0 ? "" : assetName.substring(dotIndex).toLowerCase();
 
             // Stage nodes explicitly reference their assets' filenames
             List<StageNode> stageNodesReferencingAsset = assetToStageNodes.get(assetName);

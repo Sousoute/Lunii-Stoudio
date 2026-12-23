@@ -19,9 +19,14 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 
 public class ImageConversion {
+
+    /** The screen of the device. Every image it is given has to be exactly that size. */
+    public static final int SCREEN_WIDTH = 320;
+    public static final int SCREEN_HEIGHT = 240;
 
     private static final String BITMAP_FORMAT = "BMP";
     private static final String PNG_FORMAT = "PNG";
@@ -29,7 +34,7 @@ public class ImageConversion {
     private static final String BITMAP_RLE4_COMPRESSION = "BI_RLE4";
 
     public static byte[] anyToBitmap(byte[] data) throws IOException {
-        return convertImage(data, BITMAP_FORMAT);
+        return write(fitToScreen(read(data)), BITMAP_FORMAT);
     }
 
     public static byte[] bitmapToPng(byte[] bmpData) throws IOException {
@@ -37,15 +42,72 @@ public class ImageConversion {
     }
 
     public static byte[] convertImage(byte[] data, String format) throws IOException {
-        BufferedImage inputImage = ImageIO.read(new ByteArrayInputStream(data));
         // Redraw image to remove potential alpha channel
-        BufferedImage redrawn = redrawImage(inputImage);
+        return write(redrawImage(read(data)), format);
+    }
+
+    /** Whether a bitmap already has the size of the screen, judging by its header alone. */
+    static boolean isScreenSizedBitmap(byte[] bmpData) {
+        ByteBuffer header = ByteBuffer.wrap(bmpData).order(ByteOrder.LITTLE_ENDIAN);
+        return bmpData.length > 0x36 && header.getInt(18) == SCREEN_WIDTH && header.getInt(22) == SCREEN_HEIGHT;
+    }
+
+    /** Whether a bitmap uses 4 bits per pixel and run-length encoding, as recent devices require. */
+    static boolean isRLECompressedBitmap(byte[] bmpData) {
+        return bmpData.length > 0x36 && bmpData[28] == 0x04 && bmpData[30] == 0x02;
+    }
+
+    private static BufferedImage read(byte[] data) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(data));
+        if (image == null) {
+            throw new IOException("Not an image, or not in a supported format");
+        }
+        return image;
+    }
+
+    private static byte[] write(BufferedImage image, String format) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        ImageIO.write(redrawn, format, output);
+        ImageIO.write(image, format, output);
         if (output.size() == 0) {
             throw new IOException("Failed to convert image");
         }
         return output.toByteArray();
+    }
+
+    /**
+     * Makes an image exactly as large as the screen: scaled to be as big as possible while staying
+     * whole and keeping its proportions, and centred on black.
+     */
+    private static BufferedImage fitToScreen(BufferedImage inputImage) {
+        BufferedImage opaque = redrawImage(inputImage);
+        if (opaque.getWidth() == SCREEN_WIDTH && opaque.getHeight() == SCREEN_HEIGHT) {
+            return opaque;
+        }
+        double scale = Math.min((double) SCREEN_WIDTH / opaque.getWidth(), (double) SCREEN_HEIGHT / opaque.getHeight());
+        int width = Math.max(1, (int) Math.round(opaque.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(opaque.getHeight() * scale));
+        // Interpolation only looks at the closest pixels, so a photo reduced in one go comes out
+        // jagged. Halving it until it is close to its final size takes every pixel into account.
+        BufferedImage current = opaque;
+        while (current.getWidth() / 2 >= width && current.getHeight() / 2 >= height) {
+            current = scale(current, current.getWidth() / 2, current.getHeight() / 2);
+        }
+        current = scale(current, width, height);
+        BufferedImage screen = new BufferedImage(SCREEN_WIDTH, SCREEN_HEIGHT, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2d = screen.createGraphics();
+        g2d.drawImage(current, (SCREEN_WIDTH - width) / 2, (SCREEN_HEIGHT - height) / 2, null);
+        g2d.dispose();
+        return screen;
+    }
+
+    private static BufferedImage scale(BufferedImage image, int width, int height) {
+        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2d = scaled.createGraphics();
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g2d.drawImage(image, 0, 0, width, height, null);
+        g2d.dispose();
+        return scaled;
     }
 
     private static BufferedImage redrawImage(BufferedImage inputImage) {
@@ -59,9 +121,8 @@ public class ImageConversion {
     }
 
     public static byte[] anyToRLECompressedBitmap(byte[] data) throws IOException {
-        BufferedImage inputImage = ImageIO.read(new ByteArrayInputStream(data));
-        // Redraw image to remove potential alpha channel, and to used indexed colors
-        BufferedImage redrawn = redrawIndexedImage(inputImage);
+        // Redraw image to remove potential alpha channel, to fit the screen, and to use indexed colors
+        BufferedImage redrawn = redrawIndexedImage(fitToScreen(read(data)));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         ImageWriter writer = ImageIO.getImageWritersByFormatName(BITMAP_FORMAT).next();
         ImageWriteParam writeParam = writer.getDefaultWriteParam();
