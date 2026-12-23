@@ -17,6 +17,7 @@ import studio.webui.service.LibraryService;
 
 import java.io.File;
 import java.util.List;
+import java.util.Optional;
 
 public class DeviceController {
 
@@ -70,9 +71,14 @@ public class DeviceController {
         router.post("/addFromLibrary").blockingHandler(ctx -> {
             String uuid = ctx.getBodyAsJson().getString("uuid");
             String packPath = ctx.getBodyAsJson().getString("path");
-            File packFile = new File(libraryService.libraryPath() + packPath);
+            boolean cleanLeftovers = ctx.getBodyAsJson().getBoolean("cleanLeftovers", false);
+            Optional<File> packFile = libraryService.getRawPackFile(packPath);
+            if (!packFile.isPresent()) {
+                ctx.fail(400);
+                return;
+            }
             // Start transfer to device
-            storyTellerService.addPack(uuid, packFile)
+            storyTellerService.addPack(uuid, packFile.get(), cleanLeftovers)
                     .whenComplete((maybeTransferId, e) -> {
                         if (e != null) {
                             LOGGER.error("Failed to transfer pack to device", e);

@@ -30,6 +30,7 @@ import {
 } from "../utils/storage";
 import {chooseDropAction, applyProvenanceVerdict} from "../utils/packs";
 import {verifyConversion} from "../services/library";
+import {LEFTOVERS} from "../utils/failures";
 
 import './PackLibrary.css';
 
@@ -59,6 +60,10 @@ class PackLibrary extends React.Component {
                 data: null
             },
             confirmConversionDialog: {
+                show: false,
+                data: null
+            },
+            cleanLeftoversDialog: {
                 show: false,
                 data: null
             }
@@ -162,9 +167,28 @@ class PackLibrary extends React.Component {
             });
     };
 
-    doAddToDevice = (data, path) => {
+    doAddToDevice = (data, path, cleanLeftovers = false) => {
+        // A conversion that failed has already been reported, and leaves nothing to transfer
+        if (!path) {
+            return;
+        }
         // Transfer pack and show progress
-        this.props.addFromLibrary(data.uuid, path, data.format, this.state.device.metadata.driver, this.context);
+        this.props.addFromLibrary(data.uuid, path, data.format, this.state.device.metadata.driver, this.context, cleanLeftovers)
+            .then(outcome => {
+                if (outcome === LEFTOVERS) {
+                    this.setState({cleanLeftoversDialog: {show: true, data: {pack: data, path}}});
+                }
+            });
+    };
+
+    dismissCleanLeftoversDialog = (clean) => {
+        return () => {
+            const {pack, path} = this.state.cleanLeftoversDialog.data;
+            this.setState({cleanLeftoversDialog: {show: false, data: null}});
+            if (clean) {
+                this.doAddToDevice(pack, path, true);
+            }
+        };
     };
 
     dismissEnrichedDialog = (allow) => {
@@ -433,6 +457,18 @@ class PackLibrary extends React.Component {
                        onClose={this.dismissConfirmConversionDialog('cancel')}
                 />}
 
+                {/* Ask before removing what an interrupted transfer left on the device */}
+                {this.state.cleanLeftoversDialog.show &&
+                <Modal id="ask-clean-leftovers"
+                       title={t('dialogs.library.askCleanLeftovers.title')}
+                       content={<div dangerouslySetInnerHTML={{__html: t('dialogs.library.askCleanLeftovers.content')}} ></div>}
+                       buttons={[
+                           { label: t('dialogs.library.askCleanLeftovers.cancel'), onClick: this.dismissCleanLeftoversDialog(false)},
+                           { label: t('dialogs.library.askCleanLeftovers.clean'), onClick: this.dismissCleanLeftoversDialog(true)}
+                       ]}
+                       onClose={this.dismissCleanLeftoversDialog(false)}
+                />}
+
                 {/* Device view, if plugged */}
                 {this.state.device.metadata && <div className="plugged-device">
                     <div className="header">
@@ -621,7 +657,7 @@ const mapStateToProps = (state, ownProps) => ({
 });
 
 const mapDispatchToProps = (dispatch, ownProps) => ({
-    addFromLibrary: (uuid, path, format, driver, context) => dispatch(actionAddFromLibrary(uuid, path, format, driver, context, ownProps.t)),
+    addFromLibrary: (uuid, path, format, driver, context, cleanLeftovers) => dispatch(actionAddFromLibrary(uuid, path, format, driver, context, ownProps.t, cleanLeftovers)),
     removeFromDevice: (uuid) => dispatch(actionRemoveFromDevice(uuid, ownProps.t)),
     reorderOnDevice: (uuids) => dispatch(actionReorderOnDevice(uuids, ownProps.t)),
     addToLibrary: (uuid, driver, context) => dispatch(actionAddToLibrary(uuid, driver, context, ownProps.t)),

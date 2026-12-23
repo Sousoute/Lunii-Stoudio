@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,17 +93,17 @@ class ConversionStreamLifecycleTest {
     }
 
     @Test
-    @EnabledOnOs(OS.WINDOWS)
-    @DisplayName("a conversion whose writer throws still releases its temporary file")
+    @DisplayName("a conversion whose writer throws leaves no temporary file, and fails for good")
     void failedWriteReleasesTheTemporary() throws Exception {
-        // A pack the reader accepts and the writer refuses: the identifier is not a UUID, so
-        // BinaryStoryPackWriter throws after the output stream has been opened — exactly the window
-        // where the close used to be skipped.
-        writeArchive("pack.zip", "not-a-uuid-at-all");
+        // A pack the reader accepts and the writer refuses: a scene leads to a menu that does not
+        // exist, so BinaryStoryPackWriter throws after the output stream has been opened — exactly
+        // the window where the close used to be skipped.
+        writePackLeadingNowhere("pack.zip");
 
         assertThrows(RuntimeException.class, () -> service.addConvertedRawPackFile("pack.zip", false));
 
-        assertWorkFolderCanBeEmptied();
+        // On Windows an open handle would have kept the file from being removed
+        assertEquals(0, workFolder.toFile().list().length, "nothing piles up in the work folder");
     }
 
     @Test
@@ -115,18 +116,6 @@ class ConversionStreamLifecycleTest {
         assertThrows(RuntimeException.class, () -> service.addConvertedFsPackFile("pack.zip", false));
 
         // The source is a library file rather than a work file, so this is what proves it was let go.
-        Files.delete(library.resolve("pack.zip"));
-    }
-
-    @Test
-    @EnabledOnOs(OS.WINDOWS)
-    @DisplayName("a conversion refused by the confinement leaves nothing open either")
-    void refusedConversionReleasesEverything() throws Exception {
-        writeArchive("pack.zip", "../escaped");
-
-        assertThrows(RuntimeException.class, () -> service.addConvertedRawPackFile("pack.zip", false));
-
-        assertWorkFolderCanBeEmptied();
         Files.delete(library.resolve("pack.zip"));
     }
 
@@ -176,6 +165,17 @@ class ConversionStreamLifecycleTest {
         StoryPack pack = new StoryPack(uuid, false, (short) 1, Collections.singletonList(node), null, false);
         try (OutputStream out = Files.newOutputStream(library.resolve(name))) {
             new ArchiveStoryPackWriter().write(pack, out);
+        }
+    }
+
+    private void writePackLeadingNowhere(String name) throws Exception {
+        String json = "{\"format\":\"v1\",\"version\":1,\"actionNodes\":[],\"stageNodes\":[{\"uuid\":\"" + PACK_UUID + "\","
+                + "\"image\":null,\"audio\":null,\"homeTransition\":null,"
+                + "\"okTransition\":{\"actionNode\":\"missing\",\"optionIndex\":0},"
+                + "\"controlSettings\":{\"wheel\":true,\"ok\":true,\"home\":false,\"pause\":false,\"autoplay\":false}}]}";
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(library.resolve(name)))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("story.json"));
+            zip.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
     }
 

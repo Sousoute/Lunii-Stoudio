@@ -14,6 +14,7 @@ import { DiagramEngine } from '@projectstorm/react-diagrams';
 import StageNodeModel from "../models/StageNodeModel";
 import EditableText from "./composites/EditableText";
 import StudioPortWidget from "./StudioPortWidget";
+import {fitImage} from "../../../utils/fitImage";
 import {showViewer, setViewerDiagram, setViewerStage, setViewerAction} from "../../../actions";
 
 
@@ -97,24 +98,19 @@ class StageNodeWidget extends React.Component {
             return;
         }
 
-        let reader = new FileReader();
-        let that = this;
-        reader.addEventListener("load", function () {
-            let image = new Image();
-            image.onload = function() {
-                // Check image dimensions
-                if(image.width !== 320 || image.height !== 240) {
-                    toast.error(t('toasts.editor.imageAssetWrongDimensions'));
-                    return;
+        fitImage(file)
+            .then(({dataUrl, resized}) => {
+                this.props.node.setImage(dataUrl);
+                this.props.updateCanvas();
+                this.forceUpdate();
+                if (resized) {
+                    toast.info(t('toasts.editor.imageAssetResized'));
                 }
-                // Update node image
-                that.props.node.setImage(reader.result);
-                that.props.updateCanvas();
-                that.forceUpdate();
-            };
-            image.src = reader.result;
-        }, false);
-        reader.readAsDataURL(file);
+            })
+            .catch(e => {
+                console.error('failed to read image', e);
+                toast.error(t('toasts.editor.imageAssetUnreadable'));
+            });
     };
 
     resetImage = (event) => {

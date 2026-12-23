@@ -9,6 +9,7 @@ package studio.webui;
 import io.vertx.core.AbstractVerticle;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
+import io.vertx.core.json.Json;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import io.vertx.ext.bridge.BridgeEventType;
@@ -144,10 +145,9 @@ public class MainVerticle extends AbstractVerticle {
         router.route().handler(StaticHandler.create().setCachingEnabled(false));
 
         // Error handler
-        ErrorHandler errorHandler = ErrorHandler.create(true);
+        ErrorHandler errorHandler = ErrorHandler.create(false);
         router.route().failureHandler(ctx -> {
-            Throwable failure = ctx.failure();
-            LOGGER.error("Exception thrown", failure);
+            LOGGER.error("Request failed: " + ctx.request().path(), ctx.failure());
             errorHandler.handle(ctx);
         });
 
@@ -182,6 +182,16 @@ public class MainVerticle extends AbstractVerticle {
 
     private Router apiRouter() {
         Router router = Router.router(vertx);
+
+        // Failures are data too: the page words them, see OperationFailure
+        router.route().failureHandler(ctx -> {
+            OperationFailure failure = OperationFailure.of(ctx.failure());
+            LOGGER.error("Request failed: " + ctx.request().path() + " (" + failure.getCode() + ")", ctx.failure());
+            ctx.response()
+                    .setStatusCode(ctx.statusCode() >= 400 ? ctx.statusCode() : 500)
+                    .putHeader("content-type", "application/json")
+                    .end(Json.encode(failure.toJson()));
+        });
 
         // Handle JSON
         router.route().handler(BodyHandler.create());

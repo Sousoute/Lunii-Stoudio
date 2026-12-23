@@ -15,6 +15,7 @@ import {SUBSCRIBED} from '../services/eventBusChannel';
 import {fetchLibraryInfos, fetchLibraryPacks, downloadFromLibrary, uploadToLibrary, convertInLibrary, removeFromLibrary} from '../services/library';
 import {fetchEvergreenInfos, fetchEvergreenLatestRelease, fetchEvergreenAnnounce} from '../services/evergreen';
 import {generateFilename, sortPacks} from "../utils/packs";
+import {failure, LEFTOVERS} from "../utils/failures";
 import {readFromArchive} from "../utils/reader";
 import {simplifiedSample} from "../utils/sample";
 
@@ -139,7 +140,13 @@ export const actionRefreshDevice = (t) => {
             });
 };
 
-export const actionAddFromLibrary = (uuid, path, format, driver, context, t) => {
+/**
+ * Transfers a pack to the device.
+ *
+ * Resolves to LEFTOVERS, with nothing transferred, when an interrupted transfer left files in the
+ * way: it is up to the caller to ask whether to call again with `cleanLeftovers`.
+ */
+export const actionAddFromLibrary = (uuid, path, format, driver, context, t, cleanLeftovers = false) => {
     return dispatch => mutex.acquire()
         .then(
             release => {
@@ -152,7 +159,7 @@ export const actionAddFromLibrary = (uuid, path, format, driver, context, t) => 
                 } else {
                     // Then start transfer
                     let toastId = toast(t('toasts.device.adding'), { autoClose: false });
-                    return addFromLibrary(uuid, path)
+                    return addFromLibrary(uuid, path, cleanLeftovers)
                         .then(resp => {
                             // From here on the backend has accepted the transfer and is running it.
                             // Nothing that happens to the monitoring channel below changes that, so
@@ -185,7 +192,7 @@ export const actionAddFromLibrary = (uuid, path, format, driver, context, t) => 
                                     // Refresh device metadata and packs list
                                     dispatch(actionRefreshDevice(t));
                                 } else {
-                                    toast.update(toastId, {progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.device.addingFailed')}</>} />, autoClose: false });
+                                    toast.update(toastId, {progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.device.addingFailed')}</>} error={failure(message.body)} />, autoClose: false });
                                 }
                                 releaseOnce();
                             };
@@ -206,13 +213,14 @@ export const actionAddFromLibrary = (uuid, path, format, driver, context, t) => 
                         .catch(e => {
                             // Only a real request failure reaches this point: subscribing can no
                             // longer throw, so a dropped channel never lands here.
+                            if (e.code === LEFTOVERS) {
+                                // Not a failure yet: there is a way out, and it takes a decision
+                                toast.dismiss(toastId);
+                                release();
+                                return LEFTOVERS;
+                            }
                             console.error('failed to add pack to device', e);
-                            // showDetails, here and nowhere else for now: an upload can be refused for
-                            // a precise reason the driver spells out — a destination folder that was
-                            // already there, and that STUdio deliberately will not touch. That text
-                            // already arrived in the Error and used to go no further than a bug report,
-                            // leaving the user with "adding failed" and no idea why.
-                            toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.device.addingFailed')}</>} error={e} showDetails />, autoClose: false });
+                            toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.device.addingFailed')}</>} error={e} />, autoClose: false });
                             // Always release the mutex
                             release();
                         });
@@ -320,7 +328,7 @@ export const actionAddToLibrary = (uuid, driver, context, t) => {
                                 // Refresh device metadata and packs list
                                 dispatch(actionRefreshLibrary(t));
                             } else {
-                                toast.update(toastId, {progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.addingFailed')}</>} />, autoClose: false });
+                                toast.update(toastId, {progress: null, type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.library.addingFailed')}</>} error={failure(message.body)} />, autoClose: false });
                             }
                             releaseOnce();
                         };
@@ -547,8 +555,9 @@ export const actionLoadEvergreen = (announceOptOut, t) => {
                         }
                     })
                     .catch(e => {
+                        // Most often there is just no internet connection, which STUdio does not need
                         console.error('failed to fetch latest release', e);
-                        toast.update(toastId, { type: toast.TYPE.ERROR, render: <IssueReportToast content={<>{t('toasts.evergreen.fetchingFailed')}</>} error={e} />, autoClose: false });
+                        toast.update(toastId, { type: toast.TYPE.INFO, render: t('toasts.evergreen.fetchingFailed'), autoClose: 5000 });
                     });
             })
             .catch(e => {

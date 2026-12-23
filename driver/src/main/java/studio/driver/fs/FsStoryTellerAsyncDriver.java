@@ -525,6 +525,7 @@ public class FsStoryTellerAsyncDriver {
      */
     private CompletableFuture<Boolean> writePackIndex(List<UUID> packUUIDs) {
         try {
+            requireWritable(this.partitionMountPoint);
             packIndexWriter.write(this.partitionMountPoint + File.separator + PACK_INDEX_FILENAME, packUUIDs);
             return CompletableFuture.completedFuture(true);
         } catch (Exception e) {
@@ -532,6 +533,16 @@ public class FsStoryTellerAsyncDriver {
         }
     }
 
+
+    /**
+     * Fails early and clearly on a partition that cannot be written to. Linux makes a card read-only
+     * when it finds it damaged, which is what unplugging it without ejecting it leads to.
+     */
+    private static void requireWritable(String partition) {
+        if (partition != null && Files.isDirectory(Paths.get(partition)) && !Files.isWritable(Paths.get(partition))) {
+            throw new StoryTellerException(Reason.DEVICE_READ_ONLY, "The device partition is read-only: " + partition);
+        }
+    }
 
     public CompletableFuture<TransferStatus> downloadPack(String uuid, String outputPath, TransferProgressListener listener) {
         if (this.device == null || this.partitionMountPoint == null) {
@@ -575,6 +586,7 @@ public class FsStoryTellerAsyncDriver {
         }
 
         try {
+            requireWritable(this.partitionMountPoint);
             // Check free space. The estimate is in bytes the transfer is known to add: the source
             // sizes it used to sum are neither what lands on the device nor all of it.
             long currentIndexBytes = new File(this.partitionMountPoint + File.separator + PACK_INDEX_FILENAME).length();

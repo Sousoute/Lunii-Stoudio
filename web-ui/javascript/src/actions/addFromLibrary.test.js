@@ -123,39 +123,49 @@ describe('actionAddFromLibrary', () => {
     });
 
 
-    it('C6d-6c: a request failure hands the backend explanation to the toast', async () => {
-        // The driver refuses some uploads with a precise reason — a pre-existing destination folder,
-        // for one. That text already arrives in the Error; what was missing is anything asking for it
-        // to be shown. `showDetails` is that request, and it is opt-in: every other failure toast in
-        // the application keeps its generic wording.
-        const channel = fakeChannel({ open: true });
-        const failure = new Error('Internal Server Error: A pack content folder already exists');
+    it('a request failure hands its reason to the toast, which explains it', async () => {
+        const failure = Object.assign(new Error('technical'), { code: 'PACK_ALREADY_ON_DEVICE' });
         deviceService.addFromLibrary.mockRejectedValue(failure);
 
-        await runAddFromLibrary(channel);
+        await runAddFromLibrary(fakeChannel({ open: true }));
 
-        const props = lastRenderProps();
         expect(lastRenderKey()).toBe('toasts.device.addingFailed');
-        expect(props.error).toBe(failure);
-        expect(props.showDetails).toBe(true);
+        expect(lastRenderProps().error).toBe(failure);
     });
 
-    it('C6d-6c: a transfer the backend reports as unsuccessful shows no invented detail', async () => {
-        // This branch has no Error to draw on: the backend simply published success=false. Asking for
-        // details here would put an empty block under the message.
+    it('a transfer that fails on its way hands its reason to the toast too', async () => {
         const channel = fakeChannel({ open: true });
         deviceService.addFromLibrary.mockResolvedValue({ transferId: 'tid' });
 
         await runAddFromLibrary(channel);
-        channel.emit('storyteller.transfer.tid.done', { success: false });
+        channel.emit('storyteller.transfer.tid.done', { success: false, code: 'DEVICE_DISCONNECTED', message: 'gone' });
 
-        const props = lastRenderProps();
         expect(lastRenderKey()).toBe('toasts.device.addingFailed');
-        expect(props.error).toBeUndefined();
-        expect(props.showDetails).toBeUndefined();
+        expect(lastRenderProps().error.code).toBe('DEVICE_DISCONNECTED');
     });
 
-    it('C6d-6c: a successful transfer leaves no error detail behind', async () => {
+    it('leftovers of an interrupted transfer are a question for the caller, not a failure', async () => {
+        const dispatch = jest.fn();
+        const channel = fakeChannel({ open: true });
+        const run = cleanLeftovers => actionAddFromLibrary('uuid-1', 'pack.zip', 'fs', 'fs',
+            { channel }, t, cleanLeftovers)(dispatch);
+        deviceService.addFromLibrary.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'LEFTOVERS' }));
+
+        expect(await run()).toBe('LEFTOVERS');
+
+        expect(toast.dismiss).toHaveBeenCalledWith('toast-id');
+        expect(lastRenderKey()).toBeNull();
+        expect(deviceService.addFromLibrary).toHaveBeenLastCalledWith('uuid-1', 'pack.zip', false);
+
+        // The device is free again, and the answer goes all the way to the backend
+        deviceService.addFromLibrary.mockResolvedValue({ transferId: 'tid' });
+        expect(await run(true)).toBeUndefined();
+        expect(deviceService.addFromLibrary).toHaveBeenLastCalledWith('uuid-1', 'pack.zip', true);
+        channel.emit('storyteller.transfer.tid.done', { success: true });
+        expect(lastRenderKey()).toBe('toasts.device.added');
+    });
+
+    it('a successful transfer leaves no error detail behind', async () => {
         const channel = fakeChannel({ open: true });
         deviceService.addFromLibrary.mockResolvedValue({ transferId: 'tid' });
 
@@ -182,7 +192,7 @@ describe('actionAddFromLibrary', () => {
 
         await runAddFromLibrary(fakeChannel({ open: false }));
 
-        expect(deviceService.addFromLibrary).toHaveBeenCalledWith('uuid-1', 'pack.zip');
+        expect(deviceService.addFromLibrary).toHaveBeenCalledWith('uuid-1', 'pack.zip', false);
     });
 
     it('a successful transfer is reported as success', async () => {

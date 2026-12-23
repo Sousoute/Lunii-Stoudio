@@ -230,7 +230,8 @@
       "loadingFailed": "Failed to load story pack.",
       "thumbWrongType": "Thumbnail must be in PNG format.",
       "imageAssetWrongType": "Supported image asset formats are: BMP, JPEG, PNG.",
-      "imageAssetWrongDimensions": "Image must be 320x240 pixels.",
+      "imageAssetResized": "Image adapted to the screen of the Lunii (320x240 pixels).",
+      "imageAssetUnreadable": "This image cannot be read. Open it in a drawing program, save it as PNG or JPEG, then try again.",
       "audioAssetWrongType": "Supported audio asset formats are: WAV, MP3, OGG.",
       "tooManyEntryPoints": "A story pack can only have one entry point.",
       "cannotCloneCoverNode": "The cover node cannot be duplicated.",
@@ -258,7 +259,7 @@
         }
       },
       "loadingFailed": "Failed to load current version.",
-      "fetchingFailed": "Failed to fetch latest release."
+      "fetchingFailed": "No internet connection: cannot check for a new version. STUdio works normally."
     },
     "reportIssue": "Report this issue"
   },
@@ -305,7 +306,7 @@
         },
         "diagram": {
           "title": "Diagram and Assets",
-          "content": "<p><strong>The diagram represents a story pack</strong>, starting from an entry point and defining how the user can navigate between nodes. Here are a few notable things: <ul><li>The entry point of the story pack / diagram may be either a Cover Node or a Stage Node</li><li>When using Expert Nodes, you can chain Stage Nodes and Action Nodes however you like, but keep in mind the \"golden rule\": a Stage Node can only transition to an Action Node, and an Action Node contains a list of Stage Nodes only.</li><li>You can mix and match expert nodes with simplified nodes if you see fit. The editor got your back and won't let you make invalid links that do not follow the \"golden rule\".</li></ul></p><p><strong>Image assets</strong> must follow a few requirements: <ul><li>Supported formats are BMP (24-bits), PNG** (without alpha layer) and JPEG** (formats marked with asterisks are automatically converted when transferring to the device)</li><li><strong>Image dimensions must be 320x240</strong></li><li>Images may use colors, even though some colors may not render accurately due to the screen being behind the plastic cover. Bear in mind that the color of the cover may change, as seen with the recently released Christmas edition.</li></ul></p><p><strong>Audio assets</strong> must follow a few requirements: <ul><li>Supported formats are WAVE (signed 16-bits, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (formats marked with asterisks are automatically converted when transferring to the device)</li><li>For better playback, audio files should include short blanks (around 400 ms for short sounds, a few seconds for long stories) at the beginning and end of file.</li><li>Audio levels should be pretty high. Aim for peak level around -3dB or higher, and mean RMS around -20dB.</li></ul></p>"
+          "content": "<p><strong>The diagram represents a story pack</strong>, starting from an entry point and defining how the user can navigate between nodes. Here are a few notable things: <ul><li>The entry point of the story pack / diagram may be either a Cover Node or a Stage Node</li><li>When using Expert Nodes, you can chain Stage Nodes and Action Nodes however you like, but keep in mind the \"golden rule\": a Stage Node can only transition to an Action Node, and an Action Node contains a list of Stage Nodes only.</li><li>You can mix and match expert nodes with simplified nodes if you see fit. The editor got your back and won't let you make invalid links that do not follow the \"golden rule\".</li></ul></p><p><strong>Image assets</strong> must follow a few requirements: <ul><li>Supported formats are BMP (24-bits), PNG** (without alpha layer) and JPEG** (formats marked with asterisks are automatically converted when transferring to the device)</li><li><strong>An image of any size will do</strong>: it is fitted to the screen of the Lunii (320x240) without distortion, with black bands where needed</li><li>Images may use colors, even though some colors may not render accurately due to the screen being behind the plastic cover. Bear in mind that the color of the cover may change, as seen with the recently released Christmas edition.</li></ul></p><p><strong>Audio assets</strong> must follow a few requirements: <ul><li>Supported formats are WAVE (signed 16-bits, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (formats marked with asterisks are automatically converted when transferring to the device)</li><li>For better playback, audio files should include short blanks (around 400 ms for short sounds, a few seconds for long stories) at the beginning and end of file.</li><li>Audio levels should be pretty high. Aim for peak level around -3dB or higher, and mean RMS around -20dB.</li></ul></p>"
         }
       }
     },
@@ -322,6 +323,12 @@
         "title": "Enable enriched binary format?",
         "content": "<p>The so-called enriched binary format <strong>leverages empty spaces within binary packs to store metadata</strong> (pack's title and description, as well each node's type, name and position).</p><p>This avoids loss of information (except for the pack thumbnail) and the pack can be converted back to archive format, then opened in the editor with all information intact (although potentially truncated).</p><p>However, this is a deviation from the original / official pack format understood by the device, and the packs may not be read correctly at some point.</p><p><em>You will be able to change this behaviour in the Settings panel.</em></p><p>Do you want to enable the enriched binary format (select No if you prefer to stick to the original / official format for maximum compatibility)?</p>"
       },
+      "askCleanLeftovers": {
+        "title": "A previous transfer was interrupted",
+        "content": "<p>It left incomplete files on the Lunii, which prevent this story pack from being added.</p><p>STUdio can remove these leftovers and start the transfer again. <strong>The other story packs on the Lunii will not be touched.</strong></p>",
+        "clean": "Clean up and start again",
+        "cancel": "Cancel"
+      },
       "askConfirmConversion": {
         "title": "Convert story pack?",
         "content": "<p>A device-compatible instance of this story pack is already in the library, but STUdio cannot check that it was produced from the pack the library holds now — so it may not match.</p><p>Convert that pack again to be sure, or send the existing instance if you know it is the one you want.</p><p>(The converted pack will be stored in the local library)</p>",
@@ -336,6 +343,29 @@
       "announceOptOut": "Opt out of announces: ",
       "allowEnriched": "Allow enriched binary format (includes metadata): "
     }
-  }
+  },
 
+  "errors": {
+    "NO_DEVICE": "No Lunii is plugged in. Connect it with its cable, switch it on, and wait until its content shows up here.",
+    "DEVICE_DISCONNECTED": "The Lunii was unplugged during the operation. Plug it back in and try again: STUdio will offer to clean up what is left of the interrupted transfer.",
+    "DEVICE_READ_ONLY": "The computer refuses to write to the Lunii. Eject it, unplug it, plug it back in and try again. If that is not enough, its memory card needs repairing (on Linux: the \"Disks\" tool, \"Repair filesystem\").",
+    "NOT_ENOUGH_SPACE": "There is not enough room left on the Lunii. Remove one or more story packs from it (after copying them to the library if you want to keep them), then try again.",
+    "UNSUPPORTED_DEVICE": "STUdio cannot read this version of the Lunii. Nothing was changed on the device.",
+    "PACK_NOT_FOUND": "This story pack is no longer on the Lunii. Unplug the Lunii and plug it back in to refresh the list.",
+    "PACK_INDEX_UNREADABLE": "The list of story packs on the Lunii cannot be read. To be safe, STUdio changed nothing. Unplug the Lunii and plug it back in; if the error comes back, the official Luniistore application can repair it.",
+    "LEFTOVERS": "A previous transfer was interrupted and left incomplete files on the Lunii. Start the transfer again and choose \"Clean up and start again\".",
+    "PACK_INDEX_UNCERTAIN": "An interrupted transfer may have damaged the list of story packs on the Lunii. STUdio leaves it alone so as not to lose them. Copy the content of the Lunii to your computer before doing anything else, then report the issue.",
+    "FOLDER_IN_USE": "Another story pack on the Lunii already uses the location this one needs. To install this one, remove the other from the Lunii first.",
+    "TRANSFER_IN_PROGRESS": "This story pack is already being transferred. Wait until it is done without unplugging the Lunii.",
+    "PACK_ALREADY_ON_DEVICE": "This story pack is already on the Lunii. To replace it, remove it from the Lunii first, then try again.",
+    "PACK_FILE_MISSING": "The file of this story pack is no longer in the library. It may have been moved or deleted. Reload the page to refresh the list.",
+    "PACK_ALREADY_IN_LIBRARY": "This story pack is already in the library: there is nothing to copy.",
+    "PACK_UNREADABLE": "The file of this story pack is damaged or incomplete. Download or export it again, then add it to the library.",
+    "IMAGE_UNREADABLE": "The image of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that image with a JPEG or PNG one, save, then try again.",
+    "AUDIO_UNREADABLE": "The sound of \"{{detail}}\" cannot be read. Open the story pack in the editor, replace that sound with an MP3, OGG or WAV file, save, then try again.",
+    "COMPUTER_DISK_FULL": "The disk of the computer is full. Free some space, then try again.",
+    "PERMISSION_DENIED": "The computer denied access to \"{{detail}}\". Check that this file or folder belongs to you and is not open in another program.",
+    "SERVER_UNREACHABLE": "STUdio no longer responds: it was probably closed. Start it again, then reload this page.",
+    "UNKNOWN": "Try again. If the error comes back, restart STUdio. If it persists, report it: the technical details will be attached."
+  }
 }

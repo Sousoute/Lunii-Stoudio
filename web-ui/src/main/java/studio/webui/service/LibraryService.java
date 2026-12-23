@@ -25,6 +25,7 @@ import studio.core.v1.writer.fs.FsStoryPackWriter;
 import studio.metadata.DatabaseMetadataService;
 import studio.metadata.DatabasePackMetadata;
 import studio.webui.model.LibraryPack;
+import studio.webui.service.OperationFailure.Code;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -272,19 +273,20 @@ public class LibraryService {
     private Optional<Path> convert(String packPath, String sourceLabel, String targetLabel,
                                    String extension, String provenanceKind,
                                    PackReader reader, AssetTransform transform, PackWriter writer) {
+        Path tmp = null;
         try {
             // Observed before the conversion reads it; observed again afterwards, and
             // recorded only if the two agree. See recordProvenance.
             Optional<String> sourceBefore = sourceIdentity(packPath);
 
             boolean producesFolder = extension == null;
-            Path tmp = producesFolder ? createTempDirectory(packPath) : createTempFile(packPath, extension);
+            tmp = producesFolder ? createTempDirectory(packPath) : createTempFile(packPath, extension);
             LOGGER.info("Pack is in " + sourceLabel + " format. Converting to " + targetLabel
                     + " format and storing in temporary " + (producesFolder ? "folder: " : "file: ")
                     + tmp.toAbsolutePath());
 
             LOGGER.info("Reading " + sourceLabel + " format pack");
-            StoryPack storyPack = reader.read(requireLibraryEntry(packPath));
+            StoryPack storyPack = readPack(reader, packPath);
 
             StoryPack converted = transform.apply(storyPack);
 
@@ -302,8 +304,36 @@ public class LibraryService {
         } catch (Exception e) {
             String message = "Failed to convert " + sourceLabel + " format pack to " + targetLabel + " format";
             LOGGER.error(message, e);
-            throw new RuntimeException(message, e);
+            throw isDiskFull() ? new OperationFailure(Code.COMPUTER_DISK_FULL, message, e) : new RuntimeException(message, e);
+        } finally {
+            // Moved into the library when all went well, in which case nothing is left to delete. What
+            // failed conversions left here used to pile up, one pack at a time.
+            if (tmp != null) {
+                FileUtils.deleteQuietly(tmp.toFile());
+            }
         }
+    }
+
+    private StoryPack readPack(PackReader reader, String packPath) {
+        Path source = requireLibraryEntry(packPath);
+        if (!Files.exists(source)) {
+            throw new OperationFailure(Code.PACK_FILE_MISSING, "No such pack in the library: " + packPath);
+        }
+        try {
+            return reader.read(source);
+        } catch (Exception e) {
+            throw new OperationFailure(Code.PACK_UNREADABLE, "Failed to read pack " + packPath, e);
+        }
+    }
+
+    /**
+     * Whether a write just failed for lack of space. The error itself only says so in the language of
+     * the system; the space left says it in every language.
+     */
+    private boolean isDiskFull() {
+        long enoughForAnyBuffer = 1024 * 1024;
+        return new File(tmpDirPath()).getUsableSpace() < enoughForAnyBuffer
+                || new File(libraryPath()).getUsableSpace() < enoughForAnyBuffer;
     }
 
     @FunctionalInterface
@@ -647,7 +677,7 @@ public class LibraryService {
             return true;
         } catch (IOException e) {
             LOGGER.error("Failed to add pack to local library", e);
-            throw new RuntimeException(e);
+            throw isDiskFull() ? new OperationFailure(Code.COMPUTER_DISK_FULL, "Failed to add pack to local library", e) : new RuntimeException(e);
         }
     }
 

@@ -230,7 +230,8 @@
       "loadingFailed": "Échec du chargement du pack d'histoires.",
       "thumbWrongType": "La miniature doit être au format PNG.",
       "imageAssetWrongType": "Les formats d'image supportés sont : BMP, JPEG, PNG.",
-      "imageAssetWrongDimensions": "Les dimensions de l'image doivent être 320x240 pixels.",
+      "imageAssetResized": "Image adaptée à l'écran de la Lunii (320x240 pixels).",
+      "imageAssetUnreadable": "Cette image ne peut pas être lue. Ouvrez-la dans un logiciel de dessin, enregistrez-la en PNG ou en JPEG, puis recommencez.",
       "audioAssetWrongType": "Les formats audio supportés sont : WAV, MP3, OGG.",
       "tooManyEntryPoints": "Un pack d'histoires ne peut avoir qu'un seul point d'entrée.",
       "cannotCloneCoverNode": "Le nœud départ ne peut pas être dupliqué.",
@@ -258,7 +259,7 @@
         }
       },
       "loadingFailed": "Échec du chargement de la version actuelle.",
-      "fetchingFailed": "Échec de la récupération de la dernière version."
+      "fetchingFailed": "Pas de connexion à Internet : impossible de vérifier s'il existe une nouvelle version. STUdio fonctionne normalement."
     },
     "reportIssue": "Signaler cette anomalie"
   },
@@ -305,7 +306,7 @@
         },
         "diagram": {
           "title": "Diagramme et Ressources",
-          "content": "<p><strong>Le diagramme représente un pack d'histoires</strong>, commençant par le point d'entrée et définissant comment l'utilisateur navigue entre les nœuds. Quelques points notables : <ul><li>Le point d'entrée du pack d'hitoires / diagramme peut être soit un Nœud Départ, soit un Nœud de Scène</li><li>Lors de l'utilisation des Nœuds Experts, vous pouvez enchaîner Nœuds de Scène et Nœuds d'Action comme vous le souhaitez, mais gardez en tête la \"règle d'or\": un Nœud de Scène ne peut pointer que vers un Nœud d'Action, et un Nœud d'Action contient une liste de Nœuds de Scène uniquement.</li><li>Vous pouvez mélanger Nœuds Experts et Nœuds Simplifiés si vous le souhaitez. L'éditeur empêchera la création de liens ne suivant pas la \"règle d'or\".</li></ul></p><p><strong>Les ressources image</strong> doivent respecter les critères suivants : <ul><li>Les format supportés sont BMP (24-bits), PNG** (sans canal alpha) and JPEG** (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li><strong>Les dimensions de l'image doivent être  320x240</strong></li><li>Les images peuvent être en couleurs, bien que certaines couleurs ne seront certainement pas affichées fidèlement par l'écran situé derrière le boîtier en plastique. Gardez à l'esprit que la couleur du boîtier peut changer, comme c'est le cas pour la récente édition de Noël.</li></ul></p><p><strong>Les ressources audio</strong>  doivent respecter les critères suivants : <ul><li>Les formats supportés sont WAVE (16-bits signés, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li>Pour une meilleure lecture, les fichiers audio doivent inclure un court \"blanc\" (environ 400 ms pour les sons courts, quelques secondes pour une longue histoire) en début et fin de fichier.</li><li>Le volume doit être assez élevé. Visez un niveau de pics autour de -3dB ou supérieur, et une moyenne RMS autour de -20dB.</li></ul></p>"
+          "content": "<p><strong>Le diagramme représente un pack d'histoires</strong>, commençant par le point d'entrée et définissant comment l'utilisateur navigue entre les nœuds. Quelques points notables : <ul><li>Le point d'entrée du pack d'hitoires / diagramme peut être soit un Nœud Départ, soit un Nœud de Scène</li><li>Lors de l'utilisation des Nœuds Experts, vous pouvez enchaîner Nœuds de Scène et Nœuds d'Action comme vous le souhaitez, mais gardez en tête la \"règle d'or\": un Nœud de Scène ne peut pointer que vers un Nœud d'Action, et un Nœud d'Action contient une liste de Nœuds de Scène uniquement.</li><li>Vous pouvez mélanger Nœuds Experts et Nœuds Simplifiés si vous le souhaitez. L'éditeur empêchera la création de liens ne suivant pas la \"règle d'or\".</li></ul></p><p><strong>Les ressources image</strong> doivent respecter les critères suivants : <ul><li>Les format supportés sont BMP (24-bits), PNG** (sans canal alpha) and JPEG** (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li><strong>Une image de n'importe quelle taille convient</strong> : elle est adaptée à l'écran de la Lunii (320x240) sans être déformée, avec des bandes noires si nécessaire</li><li>Les images peuvent être en couleurs, bien que certaines couleurs ne seront certainement pas affichées fidèlement par l'écran situé derrière le boîtier en plastique. Gardez à l'esprit que la couleur du boîtier peut changer, comme c'est le cas pour la récente édition de Noël.</li></ul></p><p><strong>Les ressources audio</strong>  doivent respecter les critères suivants : <ul><li>Les formats supportés sont WAVE (16-bits signés, mono, 32000 Hz), MP3** (44100 Hz) and OGG/Vorbis** (44100 Hz) (les formats marqués d'astérisques sont automatiquement convertis lors du transfert vers l'appareil)</li><li>Pour une meilleure lecture, les fichiers audio doivent inclure un court \"blanc\" (environ 400 ms pour les sons courts, quelques secondes pour une longue histoire) en début et fin de fichier.</li><li>Le volume doit être assez élevé. Visez un niveau de pics autour de -3dB ou supérieur, et une moyenne RMS autour de -20dB.</li></ul></p>"
         }
       }
     },
@@ -322,6 +323,12 @@
         "title": "Activer le format binaire enrichi ?",
         "content": "<p>Le format binaire dit \"enrichi\" <strong>utilise les espaces vides des packs au format binaire pour enregistrer les métadonnées</strong> (titre et description du pack, ainsi que les type, nom et position de chaque nœud).</p><p>Cela permet d'éviter la perte de ces informations (à l'exception la miniature du pack), et le pack peut donc être à nouveau converti au format archive puis ouvert dans l'éditeur avec toutes ces informations intactes (bien que potentiellement tronquées).</p><p>Cependant, cela ne fait pas partie du format original / officiel compris par l'appareil, et les packs d'histoires pourraient ne pas être lus correctement à l'avenir.</p><p><em>Vous pourrez modifier ce comportement dans le panneau Paramètres.</em></p><p>Voulez-vous activer le format binaire enrichi (choisissez Non si vous préférez utiliser le format original / officiel pour une compatibilité maximale)?</p>"
       },
+      "askCleanLeftovers": {
+        "title": "Un transfert précédent a été interrompu",
+        "content": "<p>Il a laissé des fichiers incomplets sur la Lunii, qui empêchent d'y mettre cette histoire.</p><p>STUdio peut supprimer ces restes et recommencer le transfert. <strong>Les autres histoires de la Lunii ne seront pas touchées.</strong></p>",
+        "clean": "Nettoyer et recommencer",
+        "cancel": "Annuler"
+      },
       "askConfirmConversion": {
         "title": "Convertir le pack d'histoires ?",
         "content": "<p>Une instance de ce pack d'histoires compatible avec l'appareil est déjà dans la bibliothèque, mais STUdio ne peut pas vérifier qu'elle a été produite à partir du pack que la bibliothèque contient aujourd'hui : elle peut donc ne pas correspondre.</p><p>Reconvertissez ce pack pour en être sûr, ou envoyez l'instance existante si vous savez que c'est celle que vous voulez.</p><p>(Le pack converti sera conservé dans la bibliothèque locale)</p>",
@@ -336,6 +343,29 @@
       "announceOptOut": "Désactiver les annonces : ",
       "allowEnriched": "Utiliser le format binaire enrichi (contient les métadonnées): "
     }
-  }
+  },
 
+  "errors": {
+    "NO_DEVICE": "Aucune Lunii n'est branchée. Branchez-la avec son câble, allumez-la, puis attendez que son contenu s'affiche ici.",
+    "DEVICE_DISCONNECTED": "La Lunii a été débranchée pendant l'opération. Rebranchez-la et recommencez : STUdio vous proposera de nettoyer ce qui reste du transfert interrompu.",
+    "DEVICE_READ_ONLY": "L'ordinateur refuse d'écrire sur la Lunii. Éjectez-la, débranchez-la, rebranchez-la, puis recommencez. Si cela ne suffit pas, sa carte mémoire a besoin d'une réparation (sous Linux : outil « Disques », « Réparer le système de fichiers »).",
+    "NOT_ENOUGH_SPACE": "Il n'y a plus assez de place sur la Lunii. Retirez-en une ou plusieurs histoires (après les avoir copiées dans la bibliothèque si vous voulez les garder), puis recommencez.",
+    "UNSUPPORTED_DEVICE": "STUdio ne sait pas lire cette version de Lunii. Rien n'a été modifié sur l'appareil.",
+    "PACK_NOT_FOUND": "Cette histoire n'est plus sur la Lunii. Débranchez puis rebranchez la Lunii pour mettre la liste à jour.",
+    "PACK_INDEX_UNREADABLE": "La liste des histoires de la Lunii est illisible. Par prudence, STUdio n'a rien modifié. Débranchez et rebranchez la Lunii ; si l'erreur revient, l'application officielle Luniistore peut la remettre en état.",
+    "LEFTOVERS": "Un transfert précédent a été interrompu et a laissé des fichiers incomplets sur la Lunii. Recommencez le transfert et choisissez « Nettoyer et recommencer ».",
+    "PACK_INDEX_UNCERTAIN": "Un transfert interrompu a peut-être abîmé la liste des histoires de la Lunii. STUdio n'y touche pas, pour ne pas les perdre. Copiez le contenu de la Lunii sur votre ordinateur avant toute autre manipulation, puis signalez le problème.",
+    "FOLDER_IN_USE": "Une autre histoire de la Lunii occupe déjà l'emplacement prévu pour celle-ci. Pour installer celle-ci, retirez d'abord l'autre de la Lunii.",
+    "TRANSFER_IN_PROGRESS": "Cette histoire est déjà en cours de transfert. Attendez la fin sans débrancher la Lunii.",
+    "PACK_ALREADY_ON_DEVICE": "Cette histoire est déjà sur la Lunii. Pour la remplacer, retirez-la d'abord de la Lunii, puis recommencez.",
+    "PACK_FILE_MISSING": "Le fichier de cette histoire n'est plus dans la bibliothèque. Il a peut-être été déplacé ou supprimé. Rechargez la page pour mettre la liste à jour.",
+    "PACK_ALREADY_IN_LIBRARY": "Cette histoire est déjà dans la bibliothèque : il n'y a rien à copier.",
+    "PACK_UNREADABLE": "Le fichier de cette histoire est abîmé ou incomplet. Téléchargez-le ou exportez-le à nouveau, puis ajoutez-le à la bibliothèque.",
+    "IMAGE_UNREADABLE": "L'image de « {{detail}} » ne peut pas être lue. Ouvrez l'histoire dans l'éditeur, remplacez cette image par une image JPEG ou PNG, enregistrez, puis recommencez.",
+    "AUDIO_UNREADABLE": "Le son de « {{detail}} » ne peut pas être lu. Ouvrez l'histoire dans l'éditeur, remplacez ce son par un fichier MP3, OGG ou WAV, enregistrez, puis recommencez.",
+    "COMPUTER_DISK_FULL": "Le disque de l'ordinateur est plein. Libérez de la place, puis recommencez.",
+    "PERMISSION_DENIED": "L'ordinateur a refusé l'accès à « {{detail}} ». Vérifiez que ce fichier ou ce dossier vous appartient et qu'il n'est pas ouvert dans un autre logiciel.",
+    "SERVER_UNREACHABLE": "STUdio ne répond plus : il a sans doute été fermé. Relancez-le, puis rechargez cette page.",
+    "UNKNOWN": "Recommencez l'opération. Si l'erreur revient, relancez STUdio. Si elle persiste, signalez-la : les détails techniques seront joints."
+  }
 }

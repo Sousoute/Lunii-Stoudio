@@ -21,7 +21,14 @@ public interface IStoryTellerService {
 
     CompletableFuture<JsonArray> packs();
 
-    CompletableFuture<Optional<String>> addPack(String uuid, File packFile);
+    /**
+     * Starts transferring a pack to the device.
+     *
+     * @param cleanLeftovers whether to first remove what an interrupted transfer of this pack left on
+     *                       the device. Without it, finding such leftovers is a failure whose code is
+     *                       {@link OperationFailure.Code#LEFTOVERS}, and nothing is touched.
+     */
+    CompletableFuture<Optional<String>> addPack(String uuid, File packFile, boolean cleanLeftovers);
 
     CompletableFuture<Boolean> deletePack(String uuid);
 

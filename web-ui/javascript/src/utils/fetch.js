@@ -4,12 +4,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+import {failureFrom} from "./failures";
+
 export function handleJsonOrError(response) {
     if(!response.ok) {
         return response.text()
-            .then(errorText => Promise.reject(
-                new Error(response.statusText + ': ' + errorText))
-            );
+            .then(errorText => Promise.reject(failureFrom(errorText, response.statusText)));
     }
     else {
         return response.json();

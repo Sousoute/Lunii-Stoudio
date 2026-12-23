@@ -134,7 +134,7 @@ public class MockStoryTellerService implements IStoryTellerService {
         return Optional.empty();
     }
 
-    public CompletableFuture<Optional<String>> addPack(String uuid, File packFile) {
+    public CompletableFuture<Optional<String>> addPack(String uuid, File packFile, boolean cleanLeftovers) {
         // Check that mocked device folder exists
         File deviceFolder = new File(devicePath());
         if (!deviceFolder.exists() || !deviceFolder.isDirectory()) {

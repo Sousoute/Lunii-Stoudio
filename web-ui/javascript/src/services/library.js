@@ -5,6 +5,7 @@
  */
 
 import {handleJsonOrError} from "../utils/fetch";
+import {failureFrom} from "../utils/failures";
 
 export const fetchLibraryInfos = () => {
     return fetch('/api/library/infos')
@@ -17,11 +18,13 @@ export const fetchLibraryPacks = () => {
 };
 
 export const downloadFromLibrary = async (uuid, path) => {
-    return await fetch('/api/library/download', {
+    const response = await fetch('/api/library/download', {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({uuid, path})
     });
+    // The body is the pack itself, unless it is the reason why there is none
+    return response.ok ? response : handleJsonOrError(response);
 };
 
 export const uploadToLibrary = async (uuid, path, packData, progressHandler) => {
@@ -31,9 +34,14 @@ export const uploadToLibrary = async (uuid, path, packData, progressHandler) => 
             xhr.upload.onprogress = progressHandler;
         }
         xhr.onload = () => {
-            console.log('xhr upload complete: ' + JSON.parse(xhr.responseText));
-            resolve(JSON.parse(xhr.responseText));
+            if (xhr.status >= 200 && xhr.status < 300) {
+                resolve(JSON.parse(xhr.responseText));
+            } else {
+                reject(failureFrom(xhr.responseText, xhr.statusText));
+            }
         };
+        // Without this, an upload cut short left the page waiting forever
+        xhr.onerror = () => reject(new TypeError('Network error'));
         xhr.open('post', '/api/library/upload', true);
         let formData = new FormData();
         formData.append("uuid", uuid);

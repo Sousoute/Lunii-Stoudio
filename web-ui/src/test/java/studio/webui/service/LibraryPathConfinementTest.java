@@ -273,38 +273,44 @@ class LibraryPathConfinementTest {
     @DisplayName("a conversion is named after a real UUID")
     class ConversionNaming {
 
+        // These identifiers used to make the conversion fail. Such packs do exist, with "FAC5562D"
+        // for an identifier, and are now given a UUID derived from it when they are read. What must
+        // hold has not changed: whatever the pack says, the artefact is named after a UUID and
+        // lands in the library, nowhere else.
+
         @Test
-        @DisplayName("a pack whose identifier is a traversal is refused, and nothing is written outside")
-        void traversalUuidIsRefused() throws Exception {
+        @DisplayName("a pack whose identifier is a traversal converts inside the library, and nothing is written outside")
+        void traversalUuidStaysInside() throws Exception {
             writePack("pack.zip", "../escaped");
 
-            assertTrue(throwsRuntime(() -> service.addConvertedRawPackFile("pack.zip", false)),
-                    "the conversion must fail rather than compose a path from that identifier");
-
+            assertConvertedInsideTheLibrary(service.addConvertedRawPackFile("pack.zip", false));
             assertFalse(Files.exists(root.resolve("escaped.converted_0.pack")), "nothing outside");
-            assertEquals(1, countLibraryEntries(), "and nothing new inside either");
         }
 
         @Test
-        @DisplayName("a pack whose identifier is an absolute path is refused")
-        void absoluteUuidIsRefused() throws Exception {
+        @DisplayName("and so does a pack whose identifier is an absolute path")
+        void absoluteUuidStaysInside() throws Exception {
             writePack("pack.zip", root.resolve("absolute").toString());
 
             // Through a conversion that really reads it: archive to archive is refused for an
             // unrelated reason and would prove nothing.
-            assertTrue(throwsRuntime(() -> service.addConvertedFsPackFile("pack.zip", false)));
-            assertEquals(1, countLibraryEntries());
+            assertConvertedInsideTheLibrary(service.addConvertedFsPackFile("pack.zip", false));
         }
 
         @Test
-        @DisplayName("a pack whose identifier is simply not a UUID is refused")
-        void nonUuidIsRefused() throws Exception {
-            // Checked by parsing, not by hunting for separators: a blacklist only refuses what it
-            // was told to imagine.
-            writePack("pack.zip", "not-a-uuid-at-all");
+        @DisplayName("a pack whose identifier is simply not a UUID converts like any other")
+        void nonUuidConverts() throws Exception {
+            writePack("pack.zip", "FAC5562D");
 
-            assertTrue(throwsRuntime(() -> service.addConvertedRawPackFile("pack.zip", false)));
-            assertEquals(1, countLibraryEntries());
+            assertConvertedInsideTheLibrary(service.addConvertedRawPackFile("pack.zip", false));
+        }
+
+        private void assertConvertedInsideTheLibrary(Optional<Path> converted) throws IOException {
+            String name = converted.orElseThrow().toString();
+            assertTrue(name.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.converted_[0-9]+(\\.pack)?"), name);
+            assertTrue(Files.exists(library.resolve(name)));
+            assertEquals(2, countLibraryEntries(), "the pack and its conversion, nothing else");
+            assertSentinelIntact();
         }
 
         @Test

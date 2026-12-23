@@ -16,6 +16,8 @@ public class StoryTellerException extends RuntimeException {
      */
     public enum Reason {
         NO_DEVICE,
+        /** The system refuses to write to the device, usually after it was unplugged without being ejected. */
+        DEVICE_READ_ONLY,
         NOT_ENOUGH_SPACE,
         UNSUPPORTED_DEVICE,
         PACK_NOT_FOUND,
