@@ -17,7 +17,8 @@ const SHAPES = {
     undo: 'M9 4 3 9.500 9 15v-4h5a4 4 0 0 1 0 8H8v2h6a6 6 0 0 0 0-12H9z',
     home: 'M12 3 2 12h3v9h5v-6h4v6h5v-9h3z',
     pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
-    folder: 'M3 5h7l2 3h9v11H3z'
+    folder: 'M3 5h7l2 3h9v11H3z',
+    pencil: 'M4 20v-4L15 5l4 4L8 20zM16.500 3.500l1-1 4 4-1 1z'
 };
 
 export default ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={SHAPES[name]}/></svg>;

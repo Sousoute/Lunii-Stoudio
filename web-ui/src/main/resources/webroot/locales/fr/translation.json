@@ -404,6 +404,7 @@
     }
   },
   "edit": {
+    "rename": "Changer le nom",
     "saving": {
       "saved": "Tout est enregistré",
       "pending": "Pas encore enregistré",

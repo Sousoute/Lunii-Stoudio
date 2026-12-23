@@ -17,6 +17,7 @@ import Picture from "../ui/Picture";
 import ItemCard, {nameOf} from "./ItemCard";
 import {CoverSheet, ItemSheet, QuestionSheet} from "./ItemSheet";
 import {PlayButton, SoundField} from "./SoundField";
+import StoryTitle from "./StoryTitle";
 import {addItem, choicesAlong, firstIncomplete, itemsOf, moveItem, opening, startChoice} from "../../utils/story";
 import {remember} from "../../utils/history";
 import {squareImage} from "../../utils/fitImage";
@@ -201,7 +202,7 @@ class StoryEditor extends React.Component {
         return (
             <header className="bar">
                 <button type="button" className="button" onClick={this.leave}><Icon name="back"/>{t('home.title')}</button>
-                <h1 title={editor.diagram.title}>{editor.diagram.title || t('editor.unnamed.title')}</h1>
+                <StoryTitle value={editor.diagram.title || ''} onChange={title => { this.change(() => { editor.diagram.title = title; }); this.settle(); }}/>
                 <div className="spacer"/>
                 <span className={`saving ${saving}`} role="status">{t('edit.saving.' + saving)}</span>
                 {saving === 'failed' && <button type="button" className="button" onClick={this.props.save}>{t('edit.saving.retry')}</button>}

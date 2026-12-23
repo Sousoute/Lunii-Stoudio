@@ -78,6 +78,12 @@ body { margin: 0; overflow: hidden; font: 15px/1.35 Atkinson, sans-serif; color:
 .home, .editor { display: flex; flex-direction: column; gap: 16px; height: 100%; padding: 18px 22px 22px; }
 .bar { display: flex; align-items: center; gap: 10px; flex: none; min-height: 48px; color: #fff; }
 .bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar h1 { min-width: 0; }
+button.story-title { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: text; }
+button.story-title:hover { background: rgba(255, 255, 255, .2); }
+button.story-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.story-title .icon { flex: none; width: 18px; height: 18px; opacity: .8; }
+.App input.story-title { flex: 0 1 420px; width: 0; min-width: 110px; font-size: 20px; font-weight: 700; }
 .bar .button:not(.main) { background: rgba(255, 255, 255, .2); }
 .bar .button:not(.main):hover { background: rgba(255, 255, 255, .32); }
 .search { display: flex; align-items: center; gap: 8px; flex: 0 1 260px; min-width: 120px; height: 42px; padding: 0 16px; border-radius: 22px; background: #fff; color: var(--soft); }
