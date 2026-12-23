@@ -10,6 +10,8 @@ name: CI
 
 on:
   pull_request:
+  # Called by release.yml, which publishes nothing unless everything here passes
+  workflow_call:
   push:
     branches: [ master ]
 

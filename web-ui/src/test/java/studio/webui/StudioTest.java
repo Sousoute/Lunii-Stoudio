@@ -7,6 +7,7 @@
 package studio.webui;
 
 import io.vertx.core.Vertx;
+import io.vertx.core.json.JsonObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -109,6 +111,17 @@ class StudioTest {
 
         assertEquals(HttpURLConnection.HTTP_OK, askToQuit(MainVerticle.ADDRESS));
         assertTrue(quits.tryAcquire(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    @DisplayName("its version is a text: read as a number, 1.0 becomes 1 and never matches its release")
+    void versionIsText() throws Exception {
+        deploy();
+
+        String infos = client().send(HttpRequest.newBuilder(URI.create(MainVerticle.ADDRESS + "/api/evergreen/infos")).build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+
+        assertInstanceOf(String.class, new JsonObject(infos).getValue("version"), infos);
     }
 
     private int askToQuit(String origin) throws Exception {

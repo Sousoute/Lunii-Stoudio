@@ -41,7 +41,8 @@ public class EvergreenService {
         ConfigStoreOptions propertiesStore = new ConfigStoreOptions()
                 .setType("file")
                 .setFormat("properties")
-                .setConfig(new JsonObject().put("path", "evergreen.properties"));
+                // Raw, or else version 1.0 is read as the number 1
+                .setConfig(new JsonObject().put("path", "evergreen.properties").put("raw-data", true));
         ConfigRetrieverOptions options = new ConfigRetrieverOptions().addStore(propertiesStore);
         configRetriever = ConfigRetriever.create(vertx, options);
         webClient = WebClient.create(vertx);

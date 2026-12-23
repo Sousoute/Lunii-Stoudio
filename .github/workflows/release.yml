@@ -1,0 +1,91 @@
+# Publie une release quand le numéro de version change.
+#
+# Pour publier une nouvelle version : changer <version> dans les six pom.xml (racine, agent, core,
+# driver, metadata, web-ui), écrire les nouveautés dans docs/releases/<version>.md, puis envoyer sur
+# master. GitHub lance tous les tests, construit l'AppImage, vérifie qu'elle démarre, puis publie.
+# Tant que le numéro ne change pas, il ne se passe rien.
+#
+# Le titre de la release est le numéro seul : c'est lui que STUdio compare au sien pour savoir s'il
+# est à jour (actionLoadEvergreen).
+name: Release
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version à publier
+    # Lancé à la main, il pourrait partir d'une autre branche
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(python3 -c "import xml.etree.ElementTree as x; print(x.parse('pom.xml').getroot().findtext('{http://maven.apache.org/POM/4.0.0}version'))")"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$V" --silent 2> error; then
+            echo "La release $V existe déjà : rien à publier."
+            echo "new=no" >> "$GITHUB_OUTPUT"
+          elif grep --quiet "HTTP 404" error; then
+            [ -f "docs/releases/$V.md" ] || { echo "::error::Il manque docs/releases/$V.md, le texte de la release $V."; exit 1; }
+            echo "new=yes" >> "$GITHUB_OUTPUT"
+          else
+            cat error
+            exit 1
+          fi
+
+  tests:
+    name: Tests
+    needs: version
+    if: needs.version.outputs.new == 'yes'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publication
+    needs: [ version, tests ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Construire l'application
+        run: mvn -B package
+      - name: Construire l'AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes desktop-file-utils
+          packaging/appimage/build.sh
+      - name: Vérifier que l'AppImage démarre
+        run: packaging/appimage/check.sh "packaging/appimage/target/STUdio-$V-x86_64.AppImage" "$V"
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          cp "packaging/appimage/target/STUdio-$V-x86_64.AppImage" "web-ui/target/studio-web-ui-$V-dist.zip" release/
+          cd release
+          sha256sum -- * > SHA256SUMS
+          gh release create "$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$V" \
+            --notes-file "../docs/releases/$V.md" -- *

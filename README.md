@@ -130,7 +130,7 @@ Use the operational protocol in `FIELD-VALIDATION.md` if you are writing to a re
 
 ## Testing
 
-At the time of writing: **386 Java tests** in the standard suite, 37 of which only run on Windows or
+At the time of writing: **387 Java tests** in the standard suite, 37 of which only run on Windows or
 FAT32, and **64 JavaScript tests**, all green on Linux. `TESTING.md` holds the current counts, the opt-in FAT32 figure and
 its caveats, and is the authority — the numbers here will go stale before it does.
 

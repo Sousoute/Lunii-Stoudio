@@ -132,7 +132,7 @@ Utilisez le protocole opératoire de `FIELD-VALIDATION.md` si vous écrivez sur 
 
 ## Tests
 
-À l'heure où ces lignes sont écrites : **386 tests Java** dans la suite standard, dont 37 réservés à
+À l'heure où ces lignes sont écrites : **387 tests Java** dans la suite standard, dont 37 réservés à
 Windows ou à FAT32, et **64 tests JavaScript**, tous verts sur Linux. `TESTING.md` porte les comptes à jour, le
 chiffre de la suite FAT32 optionnelle et ses réserves, et fait autorité — les nombres cités ici se
 périmeront avant lui.
