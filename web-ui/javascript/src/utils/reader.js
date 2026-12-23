@@ -4,7 +4,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-import * as dagre from 'dagre';
 import JSZip from 'jszip';
 
 import StageNodeModel from "../components/diagram/models/StageNodeModel";
@@ -14,6 +13,7 @@ import MenuNodeModel from "../components/diagram/models/MenuNodeModel";
 import StoryNodeModel from "../components/diagram/models/StoryNodeModel";
 import PackDiagramModel from "../components/diagram/models/PackDiagramModel";
 import {toDataUrl} from "./dataUrl";
+import {distribute} from "./layout";
 
 
 /** More than what any format of the device holds: beyond, it is not a number of choices */
@@ -281,9 +281,15 @@ export async function readFromArchive(file, defaults = {}) {
 
     // Auto distribute nodes if positions are missing
     if (loadedModel.getNodes().some(node => node.getX() === 0 && node.getY() === 0)) {
-        distributeGraph(loadedModel).forEach(node => {
-            let modelNode = loadedModel.getNode(node.id);
-            modelNode.setPosition(node.x - node.width / 2, node.y - node.height / 2);
+        const start = loadedModel.getEntryPoint();
+        const places = distribute(
+            loadedModel.getNodes().map(node => ({ id: node.getID(), ...nodeSize(node) })),
+            loadedModel.getLinks().map(each => [each.getSourcePort().getNode().getID(), each.getTargetPort().getNode().getID()]),
+            start && start.getID()
+        );
+        loadedModel.getNodes().forEach(node => {
+            const { x, y } = places.get(node.getID());
+            node.setPosition(x, y);
         });
     }
 
@@ -386,38 +392,6 @@ function nodeSize(node) {
             return { width: 150, height: 132 };
         default:
             // Unsupported node type
-            return {};
+            return { width: 150, height: 132 };
     }
-}
-
-function distributeGraph(model) {
-    let graph = new dagre.graphlib.Graph();
-    // Configure graph layout
-    graph.setGraph({
-        rankdir: 'LR',  // Left-to-right
-        marginx: 30,
-        marginy: 30
-    });
-    graph.setDefaultEdgeLabel(() => ({}));
-
-    model.getNodes()
-        .forEach(node => {
-            graph.setNode(node.getID(), { ...nodeSize(node), id: node.getID() });
-        });
-
-    model.getLinks()
-        .map(link => {
-            return {
-                source: link.sourcePort.getNode().getID(),
-                target: link.targetPort.getNode().getID()
-            }
-        })
-        .filter(link => link.source && link.target && model.getNode(link.source) && model.getNode(link.target))
-        .forEach(link => {
-            graph.setEdge(link.source, link.target);
-        });
-
-    //auto-distribute
-    dagre.layout(graph);
-    return graph.nodes().map(node => graph.node(node));
 }
