@@ -25,5 +25,6 @@ if [ "$(id -u)" = 0 ] || ! unshare --user --map-root-user true 2> /dev/null; the
 fi
 
 export JAVA="$HERE/usr/lib/java/bin/java"
+export STUDIO_ENCODER="$HERE/usr/lib/encoder/studio-encoder"
 export STUDIO_SERVER="$HERE/usr/lib/studio/studio-linux.sh"
 exec "$HERE/usr/lib/window/studio-window" "$@"

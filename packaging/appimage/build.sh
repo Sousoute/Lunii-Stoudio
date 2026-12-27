@@ -29,9 +29,9 @@ ELECTRON_SHA=fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3
 # HTTPS servers (jdk.crypto.ec) and the texts of the languages other than English (jdk.localedata).
 MODULES=java.base,java.compiler,java.desktop,java.instrument,java.management,java.naming,java.prefs,java.rmi,java.scripting,java.sql,jdk.unsupported,jdk.crypto.ec,jdk.localedata
 
-for command in curl unzip desktop-file-validate; do
+for command in curl unzip desktop-file-validate cargo musl-gcc; do
     command -v "$command" > /dev/null || {
-        echo "'$command' is missing: apt-get install curl unzip desktop-file-utils" >&2
+        echo "'$command' is missing: apt-get install curl unzip desktop-file-utils cargo musl-tools, and rustup target add x86_64-unknown-linux-musl" >&2
         exit 1
     }
 done
@@ -81,6 +81,15 @@ find "$WINDOW/locales" -type f ! -name 'en-US*' ! -name 'fr*' -delete
 cp -r "$HERE/window" "$WINDOW/resources/app"
 sed -i "s/\"version\": \"0.0.0\"/\"version\": \"$VERSION\"/" "$WINDOW/resources/app/package.json"
 install -m 644 "$HERE/studio.png" "$WINDOW/resources/app/"
+
+# Encodes the sounds. Without any library of the system, which may be older than the one of this computer.
+ENCODER="$ROOT/packaging/encoder"
+TARGET=x86_64-unknown-linux-musl
+for step in test build; do
+    CARGO_TARGET_DIR="$OUT/encoder" cargo "$step" --quiet --locked --release --target "$TARGET" --manifest-path "$ENCODER/Cargo.toml"
+done
+install -D -m 755 "$OUT/encoder/$TARGET/release/studio-encoder" "$APPDIR/usr/lib/encoder/studio-encoder"
+install -m 644 "$ENCODER"/LICENSE* "$APPDIR/usr/lib/encoder/"
 
 install -m 755 "$HERE/AppRun" "$APPDIR/AppRun"
 install -m 644 "$HERE/studio.desktop" "$HERE/studio.png" "$APPDIR/"

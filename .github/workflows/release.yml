@@ -75,7 +75,8 @@ jobs:
       - name: Construire l'AppImage
         run: |
           sudo apt-get update
-          sudo apt-get install --yes desktop-file-utils xvfb
+          sudo apt-get install --yes desktop-file-utils xvfb musl-tools
+          rustup target add x86_64-unknown-linux-musl
           packaging/appimage/build.sh
       - name: Vérifier que l'AppImage démarre
         run: packaging/appimage/check.sh "packaging/appimage/target/Lunii-Stoudio-$V-x86_64.AppImage" "$V"

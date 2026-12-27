@@ -87,7 +87,12 @@ public class AudioConversion {
     }
 
     public static byte[] anyToMp3(byte[] data) throws Exception {
-            AudioInputStream inputAudio = AudioSystem.getAudioInputStream(new ByteArrayInputStream(data));
+        byte[] mp3 = NativeEncoder.encode(data);
+        return mp3 != null ? mp3 : anyToMp3InJava(data);
+    }
+
+    private static byte[] anyToMp3InJava(byte[] data) throws Exception {
+        AudioInputStream inputAudio = AudioSystem.getAudioInputStream(new ByteArrayInputStream(data));
 
         // First, convert to PCM
         AudioFormat pcmFormat = new AudioFormat(
